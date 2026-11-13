@@ -1,5 +1,5 @@
 {
-  "_source": "Written from Sanskar's public LinkedIn profile (linkedin.com/in/sanskar-mittal-a68703305) and public Upwork profile (upwork.com/freelancers/~0109e40da226200e43), both read 13 Nov 2026; Renocrew role from rcs3/website/lib/content.ts. Years of experience counted from his first role (Aug 2018).",
+  "_source": "Written from Sanskar's public LinkedIn profile (linkedin.com/in/sanskar-mittal-a68703305) and public Upwork profile (upwork.com/freelancers/~0109e40da226200e43), both read 13 Nov 2026; Renocrew role from rcs3/website/lib/content.ts. Years of experience counted from his first role (Aug 2018). Updated 13 Nov 2026 from his resume (Downloads/Sanskar.pdf): Financial Analyst title, FP&A focus, revenue recognition / unbilled revenue, breakeven analysis, departmental budgets, B.Com Accounting & Finance, strengths list.",
   "site": "https://www.sanskarmittal.com",
   "indexnowKey": "e3a9c4b7d21f4f6c8a5b0e7d9c1f2a64",
   "name": "Sanskar Mittal",
@@ -7,30 +7,48 @@
   "familyName": "Mittal",
   "credential": "",
   "pronoun": "his",
-  "profession": "Finance & Accounts Professional",
-  "roleLine": "Bookkeeping, FP&A & Virtual CFO",
-  "tagline": ["Clean books.", "Plans you can act on."],
+  "profession": "Financial Analyst",
+  "roleLine": "FP&A, Bookkeeping & Virtual CFO",
+  "tagline": [
+    "Clean books.",
+    "Plans you can act on."
+  ],
   "portrait": "sanskar-c.webp",
-  "title": "Sanskar Mittal: Bookkeeping, FP&A & Virtual CFO",
-  "description": "Sanskar Mittal keeps the books, closes the month and builds the budgets, forecasts and MIS reports that growing businesses run on. QuickBooks ProAdvisor, 100% Job Success on Upwork.",
-  "ogTitle": "Sanskar Mittal — Bookkeeping, FP&A & Virtual CFO",
+  "title": "Sanskar Mittal: Financial Analyst · FP&A, Bookkeeping & Virtual CFO",
+  "description": "Sanskar Mittal is a financial analyst who builds budgets, forecasts, financial models and MIS reports, and keeps the books, AR and AP clean. QuickBooks ProAdvisor, 100% Job Success on Upwork.",
+  "ogTitle": "Sanskar Mittal — Financial Analyst · FP&A, Bookkeeping & Virtual CFO",
   "ogDescription": "Bookkeeping, month-end close, AR and AP, budgets, forecasts and MIS reports for SaaS, service, eCommerce and product businesses. QuickBooks ProAdvisor with 100% Job Success on Upwork.",
-  "jobTitle": "Finance & Accounts Professional",
+  "jobTitle": "Financial Analyst",
   "renocrewRole": "Partner",
   "hello": "Hi, I'm Sanskar.",
-  "h1": ["I Keep the Books Clean and", "Turn Them Into Plans."],
+  "h1": [
+    "I Keep the Books Clean and",
+    "Turn Them Into Plans."
+  ],
   "lead": "Ledgers that don't reconcile, receivables nobody is chasing, and budgets that live in someone's head. I run the bookkeeping and the month-end close, then build the budgets, forecasts and MIS reports that tell you where the business is heading.",
   "stats": [
-    { "value": "8+", "label": "Years in finance & accounts" },
-    { "value": "25", "label": "Team members led" },
-    { "value": "100%", "label": "Job Success on Upwork" },
-    { "value": "2,638", "label": "Hours billed on Upwork" }
+    {
+      "value": "8+",
+      "label": "Years in finance & accounts"
+    },
+    {
+      "value": "25",
+      "label": "Team members led"
+    },
+    {
+      "value": "100%",
+      "label": "Job Success on Upwork"
+    },
+    {
+      "value": "2,638",
+      "label": "Hours billed on Upwork"
+    }
   ],
-  "summary": "Sanskar Mittal is a finance and accounts professional with 8+ years of experience in bookkeeping, month-end close, accounts receivable and payable, MIS reporting, budgeting, forecasting and financial modeling for SaaS, service, eCommerce and product businesses. He is a Partner at Renocrew Solutions and a QuickBooks ProAdvisor, and works with clients on Upwork (100% Job Success). Based in Dhanbad, India; works remotely with clients worldwide.",
+  "summary": "Sanskar Mittal is a financial analyst and accounts professional with 8+ years in finance and accounts, including 5+ years in financial planning, analysis and modeling. He builds budgets, forecasts and financial models, prepares MIS reports, manages cash flow, and runs bookkeeping, AR and AP for SaaS, service, eCommerce and product businesses. He is a Partner at Renocrew Solutions and a QuickBooks ProAdvisor, and works with clients on Upwork (100% Job Success). Based in Dhanbad, India; works remotely with clients worldwide.",
   "about": {
     "heading": "The Books First. Then the Plan.",
     "paragraphs": [
-      "I've spent 8+ years in finance and accounts: bookkeeping, monthly closes, financial statements, AR and AP, and the MIS reports, budgets and forecasts that management uses to make decisions. I've worked across SaaS, service, eCommerce and product businesses.",
+      "I've spent 8+ years in finance and accounts, 5+ of them in financial planning, analysis and modeling. I build financial models and forecasting and budgeting tools, align departmental budgets with strategic goals, and turn the numbers into recommendations that improve financial performance and operational efficiency. I've worked across SaaS, service, eCommerce and product businesses.",
       "I'm a Partner at Renocrew Solutions and a QuickBooks ProAdvisor, and I work with clients on Upwork, where I have a 100% Job Success Score. Before that, as a Senior Executive in Finance & Accounts at Verve Advisory, I led a team of 25, built budgeting and forecasting models, and moved a client's books from Zoho to QuickBooks with minimal disruption."
     ],
     "note": "Based in Dhanbad, India · Working remotely with clients worldwide"
@@ -38,7 +56,7 @@
   "services": [
     {
       "title": "Bookkeeping & Month-End Close",
-      "body": "Day-to-day bookkeeping, bank and credit card reconciliations, and a month-end close that's accurate, compliant and on time."
+      "body": "Day-to-day bookkeeping, bank and credit card reconciliations, revenue recognition and unbilled revenue, and a month-end close that's accurate, compliant and on time."
     },
     {
       "title": "Accounts Receivable & Payable",
@@ -51,7 +69,7 @@
     },
     {
       "title": "Budgeting, Forecasting & FP&A",
-      "body": "Budgets aligned to strategic goals, forecasting models and financial models in Excel, from startups to a company with a turnover of ₹75 crore+.",
+      "body": "Departmental budgets aligned to strategic goals, forecasting and budgeting tools, breakeven analysis and financial models in Excel, from startups to a company with a turnover of ₹75 crore+.",
       "outcome": "Decisions backed by numbers"
     },
     {
@@ -60,33 +78,74 @@
     },
     {
       "title": "Migrations & Virtual CFO",
-      "body": "Moving books between systems, such as Zoho to QuickBooks, plus cash flow management and advisory for growing businesses.",
+      "body": "Financial oversight as your virtual CFO, cash flow management and advisory, and software migrations such as Zoho to QuickBooks.",
       "outcome": "Minimal disruption"
     }
   ],
   "platforms": [
     {
       "label": "Accounting Software",
-      "items": ["QuickBooks Online", "Xero", "Oracle NetSuite", "Zoho Books", "Tally", "SAP", "Accounting Seed", "Yardi"]
+      "items": [
+        "QuickBooks Online",
+        "Xero",
+        "Oracle NetSuite",
+        "Zoho Books",
+        "Tally",
+        "SAP",
+        "Accounting Seed",
+        "Yardi"
+      ]
     },
     {
       "label": "eCommerce & Payments",
-      "items": ["Amazon", "Shopify", "A2X", "Stripe", "PayPal"]
+      "items": [
+        "Amazon",
+        "Shopify",
+        "A2X",
+        "Stripe",
+        "PayPal"
+      ]
     },
     {
       "label": "Reporting & Operations",
-      "items": ["Microsoft Excel data models", "Complex Excel queries", "PowerPoint", "Gusto", "Clockify", "Slack"]
+      "items": [
+        "Microsoft Excel data models",
+        "Complex Excel queries",
+        "Microsoft Word",
+        "PowerPoint",
+        "Gusto",
+        "Clockify",
+        "Slack"
+      ]
     },
     {
       "label": "Industries",
-      "items": ["SaaS", "Service Businesses", "eCommerce", "Product Businesses", "Startups"]
+      "items": [
+        "SaaS",
+        "Service Businesses",
+        "eCommerce",
+        "Product Businesses",
+        "Startups"
+      ]
     }
   ],
   "feedbackStats": [
-    { "value": "100%", "label": "Job Success" },
-    { "value": "$40K+", "label": "Earned on Upwork" },
-    { "value": "7", "label": "Upwork jobs" },
-    { "value": "2,638", "label": "Hours billed" }
+    {
+      "value": "100%",
+      "label": "Job Success"
+    },
+    {
+      "value": "$40K+",
+      "label": "Earned on Upwork"
+    },
+    {
+      "value": "7",
+      "label": "Upwork jobs"
+    },
+    {
+      "value": "2,638",
+      "label": "Hours billed"
+    }
   ],
   "reviews": [
     {
@@ -94,43 +153,82 @@
       "period": "Apr – Dec 2025",
       "score": 5,
       "text": "Sanskar is a joy to work with on top of boookeeping he is tech savvy and can work well independently!! As a start up these qualities make him very adaptable and his ability to meet deadlines is amazing. Highly recommend",
-      "endorsements": ["Reliable", "Collaborative", "Committed to Quality", "Solution Oriented", "Clear Communicator"]
+      "endorsements": [
+        "Reliable",
+        "Collaborative",
+        "Committed to Quality",
+        "Solution Oriented",
+        "Clear Communicator"
+      ]
     },
     {
       "title": "Analyst – Financial Planning & Analysis",
       "period": "Sep – Nov 2024",
       "score": 5,
       "text": "Working with Sanskar has been an excellent experience. His analytical skills, attention to detail, and ability to deliver insights have been instrumental in helping us achieve our project goals.",
-      "endorsements": ["Collaborative", "Detail Oriented", "Reliable", "Committed to Quality", "Professional"]
+      "endorsements": [
+        "Collaborative",
+        "Detail Oriented",
+        "Reliable",
+        "Committed to Quality",
+        "Professional"
+      ]
     },
     {
       "title": "Finances Bookkeeper and Accountant",
       "period": "Mar 2024 – Aug 2025",
       "score": 5,
       "text": "Very professional, responsible, and reliable. Highly recommended.",
-      "endorsements": ["Professional", "Reliable", "Accountable for Outcomes"]
+      "endorsements": [
+        "Professional",
+        "Reliable",
+        "Accountable for Outcomes"
+      ]
     },
     {
       "title": "Bookkeeper with eCommerce Experience",
       "period": "Jun 2024",
       "score": 5,
       "text": "Sanskar undertook the challenging task of reconciling my books for the entire year, despite no prior work having been completed.",
-      "endorsements": ["Solution Oriented", "Accountable for Outcomes", "Reliable"]
+      "endorsements": [
+        "Solution Oriented",
+        "Accountable for Outcomes",
+        "Reliable"
+      ]
     },
     {
       "title": "Accounting and Bookkeeping Expert",
       "period": "Mar – Apr 2024",
       "score": 5,
       "text": "It was great working with Sanskar, good at communication and delivered professional service.",
-      "endorsements": ["Collaborative", "Clear Communicator", "Professional"]
+      "endorsements": [
+        "Collaborative",
+        "Clear Communicator",
+        "Professional"
+      ]
     }
   ],
   "engagements": [
-    { "tag": "Bookkeeping", "text": "Bookkeeper and accountant for one client for 17 months · 2,086 hours" },
-    { "tag": "QuickBooks", "text": "Virtual assistant for a startup: budgeting, Clockify, Gusto and Slack" },
-    { "tag": "FP&A", "text": "Financial planning and analysis analyst" },
-    { "tag": "eCommerce", "text": "A full year of books reconciled from scratch" },
-    { "tag": "Ongoing", "text": "One engagement currently in progress" }
+    {
+      "tag": "Bookkeeping",
+      "text": "Bookkeeper and accountant for one client for 17 months · 2,086 hours"
+    },
+    {
+      "tag": "QuickBooks",
+      "text": "Virtual assistant for a startup: budgeting, Clockify, Gusto and Slack"
+    },
+    {
+      "tag": "FP&A",
+      "text": "Financial planning and analysis analyst"
+    },
+    {
+      "tag": "eCommerce",
+      "text": "A full year of books reconciled from scratch"
+    },
+    {
+      "tag": "Ongoing",
+      "text": "One engagement currently in progress"
+    }
   ],
   "certifications": [
     {
@@ -141,17 +239,36 @@
     }
   ],
   "badges": [
-    ["QuickBooks", "ProAdvisor"],
-    ["Upwork", "100% Job Success"],
-    ["Renocrew", "Partner"]
+    [
+      "QuickBooks",
+      "ProAdvisor"
+    ],
+    [
+      "Upwork",
+      "100% Job Success"
+    ],
+    [
+      "Renocrew",
+      "Partner"
+    ]
   ],
   "education": [
-    { "name": "Bachelor of Commerce (B.Com)", "detail": "University of Calcutta" },
-    { "name": "Senior Secondary", "detail": "Central Board of Secondary Education (CBSE)" }
+    {
+      "name": "Bachelor of Commerce (B.Com), Accounting & Finance",
+      "detail": "University of Calcutta"
+    },
+    {
+      "name": "Senior Secondary",
+      "detail": "Central Board of Secondary Education (CBSE)"
+    }
   ],
   "experienceHeading": "8+ Years in Finance & Accounts.",
   "timeline": [
-    { "when": "Present", "role": "Partner", "org": "Renocrew Solutions" },
+    {
+      "when": "Present",
+      "role": "Partner",
+      "org": "Renocrew Solutions"
+    },
     {
       "when": "2024 – Present",
       "role": "Finance & Accounts Consultant",
@@ -186,7 +303,11 @@
     },
     {
       "q": "What does your FP&A and virtual CFO support include?",
-      "a": "Budgets aligned to your goals, forecasting and financial models, monthly MIS reports on cash flow, profit and loss and the balance sheet, and cash flow management and advice."
+      "a": "Departmental budgets aligned to your strategic goals, forecasting and budgeting tools, financial models and breakeven analysis, monthly MIS reports on cash flow, profit and loss and the balance sheet, and cash flow management and financial oversight as your virtual CFO."
+    },
+    {
+      "q": "Do you handle revenue recognition and unbilled revenue?",
+      "a": "Yes. Revenue recognition and unbilled revenue are part of the bookkeeping and month-end close I run, alongside AR cleanups and AP processes."
     },
     {
       "q": "Where are you based, and do you work remotely?",
@@ -201,7 +322,10 @@
     "heading": "Let's Talk.",
     "lead": "Books behind, receivables piling up, or no budget to steer by? Book a free call with me, or reach me on LinkedIn or Upwork."
   },
-  "languages": ["English", "Hindi"],
+  "languages": [
+    "English",
+    "Hindi"
+  ],
   "location": {
     "locality": "Dhanbad",
     "region": "Jharkhand",
@@ -228,12 +352,19 @@
     "Xero",
     "Oracle NetSuite",
     "Zoho Books",
-    "A2X"
+    "A2X",
+    "Revenue recognition",
+    "Breakeven analysis",
+    "Financial data analysis",
+    "Strategic financial planning",
+    "Virtual CFO services"
   ],
-  "skillsSummary": "Bookkeeping, month-end close, accounts receivable and payable, MIS reporting, budgeting and forecasting, financial modeling, eCommerce reconciliation, accounting software migration",
+  "skillsSummary": "Financial planning and analysis, budgeting and forecasting, financial modeling, breakeven analysis, MIS reporting, cash flow management, bookkeeping, revenue recognition, accounts receivable and payable, eCommerce reconciliation, accounting software migration, virtual CFO",
   "businessName": "Bookkeeping, FP&A & Virtual CFO",
   "businessDescription": "Remote bookkeeping and month-end close, accounts receivable and payable, eCommerce reconciliation, budgeting and forecasting, MIS reporting, migrations and virtual CFO support for growing businesses.",
-  "alumniOf": ["University of Calcutta"],
+  "alumniOf": [
+    "University of Calcutta"
+  ],
   "updated": "2026-11-13",
   "email": "sanskarmittal18@gmail.com"
 }
