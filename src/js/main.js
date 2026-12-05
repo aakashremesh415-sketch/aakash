@@ -104,7 +104,7 @@ if (!reduceMotion) {
   const seal = $(".portrait .seal");
   if (seal) {
     seal.style.animation = "none";
-    animate(seal, { opacity: [0, 1], scale: [1.8, 1], rotate: [-40, -10] }, { type: "spring", stiffness: 260, damping: 14, delay: 0.75 });
+    animate(seal, { opacity: [0, 1], scale: [1.8, 1], rotate: [-40, 0] }, { type: "spring", stiffness: 260, damping: 14, delay: 0.75 });
     // The seal's ring turns with the scroll position (driven by the visitor, never on its own).
     const ring = $(".seal-ring", seal);
     if (ring) scroll(animate(ring, { rotate: [0, 360] }, { ease: "linear" }));
