@@ -57,6 +57,18 @@ Languages: English, Hindi, Marathi.
 
 QuickBooks Online (ProAdvisor since 2022), Xero (certified in 2024), Oracle NetSuite, Sage Intacct and Zoho Books, as well as Odoo, AppFolio and Yardi. I connect them to A2X, MyWorks, Bill.com and Dext, and build reporting in Excel, Power Query, Google Sheets and Looker Studio.
 
+### Is Shreeya Mundade a QuickBooks ProAdvisor?
+
+Yes. Shreeya Mundade is a Chartered Accountant (ICAI) and a QuickBooks ProAdvisor (Intuit, since 2022). She sets up, cleans up and runs QuickBooks Online books for eCommerce brands and growing businesses, and migrates clients between QuickBooks, Xero, Zoho Books and NetSuite.
+
+### Can you help with Sage Intacct and Zoho Books?
+
+Yes. Alongside QuickBooks Online and Xero, Shreeya works in Sage Intacct, Oracle NetSuite and Zoho Books: month-end close, reconciliations, reporting and migrations. Her site's article on Sage Intacct dimensions explains how she structures reporting there.
+
+### Is Shreeya Mundade a Top Rated Plus freelancer on Upwork?
+
+Yes. Her Upwork profile shows Top Rated Plus status, a 100% Job Success Score and a 5.0 rating from verified client reviews: https://www.upwork.com/freelancers/shreeyamundade
+
 ### Do you work with Shopify and Amazon sellers?
 
 Yes, eCommerce is my main focus. I bring Amazon, Shopify and TikTok Shop sales in through A2X and MyWorks, and reconcile Stripe, PayPal, Square, Klarna, Afterpay, Adyen and Payoneer payouts to the bank.
@@ -81,9 +93,11 @@ Book a free call from this page and walk me through your books and what isn't wo
 
 Plain-English accounting explainers by Shreeya:
 
+- [Hiring an accountant for Sage Intacct or Zoho Books](https://www.shreeyamundade.com/blog/hire-a-sage-intacct-or-zoho-books-accountant): What to look for in an accountant who works in Sage Intacct or Zoho Books: month-end close, reconciliations, reporting structure and migrations. By CA Shreeya Mundade.
+- [Hiring a QuickBooks ProAdvisor who is also a Chartered Accountant](https://www.shreeyamundade.com/blog/hire-a-quickbooks-proadvisor-chartered-accountant): What to check when you hire a QuickBooks ProAdvisor: Intuit certification, accounting qualifications, eCommerce experience and a clear month-end close. By CA Shreeya Mundade.
 - [Why your Shopify payout doesn't match your sales](https://www.shreeyamundade.com/blog/why-shopify-payout-doesnt-match-sales): Shopify and Amazon payouts never match sales because fees, refunds and reserves come out first. Five steps, from a clearing account to A2X, make every dollar tie out.
 - [Why your Sage Intacct reports disagree](https://www.shreeyamundade.com/blog/why-sage-intacct-reports-disagree): When Sage Intacct reports tell different stories, the cause is usually dimension sprawl: missing departments, duplicate locations and untagged lines. Five steps fix it for good.
 - [The month-end close, step by step](https://www.shreeyamundade.com/blog/month-end-close-in-six-levels): Catching up on the books once a year, at tax time, isn't bookkeeping. A proper month-end close has six steps: bank feeds, categorizing, reconciliations, accruals, amortization and P&L analysis.
 
 ---
-Last updated: 2026-11-12
+Last updated: 2026-12-05

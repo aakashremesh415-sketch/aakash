@@ -4,11 +4,11 @@
   "givenName": "Shreeya",
   "familyName": "Mundade",
   "credential": "CA",
-  "title": "CA Shreeya Mundade: Bookkeeping & Virtual CFO",
-  "description": "Chartered Accountant Shreeya Mundade cleans up and runs the books for eCommerce brands and SMBs: bookkeeping, month-end close, migrations and virtual CFO.",
-  "ogTitle": "CA Shreeya Mundade — Chartered Accountant, Bookkeeping & Virtual CFO",
-  "ogDescription": "Messy books turned into numbers you can trust: bookkeeping, month-end close, cleanups, migrations, budgets and cash flow forecasts for eCommerce brands and growing businesses.",
-  "jobTitle": "Chartered Accountant",
+  "title": "CA Shreeya Mundade: QuickBooks ProAdvisor, Chartered Accountant & Virtual CFO",
+  "description": "Chartered Accountant and QuickBooks ProAdvisor Shreeya Mundade cleans up and runs the books for eCommerce brands and SMBs in QuickBooks, Xero, Sage Intacct, NetSuite and Zoho Books: bookkeeping, month-end close, migrations and virtual CFO.",
+  "ogTitle": "CA Shreeya Mundade — Chartered Accountant, QuickBooks ProAdvisor & Virtual CFO",
+  "ogDescription": "Messy books turned into numbers you can trust: bookkeeping, month-end close, cleanups, migrations, budgets and cash flow forecasts in QuickBooks, Xero, Sage Intacct, NetSuite and Zoho Books.",
+  "jobTitle": "Chartered Accountant and QuickBooks ProAdvisor",
   "renocrewRole": "Engagement Lead",
   "hello": "Hi, I'm Shreeya.",
   "h1": "I Turn Messy Books Into Numbers You Can Trust.",
@@ -250,6 +250,18 @@
       "a": "QuickBooks Online (ProAdvisor since 2022), Xero (certified in 2024), Oracle NetSuite, Sage Intacct and Zoho Books, as well as Odoo, AppFolio and Yardi. I connect them to A2X, MyWorks, Bill.com and Dext, and build reporting in Excel, Power Query, Google Sheets and Looker Studio."
     },
     {
+      "q": "Is Shreeya Mundade a QuickBooks ProAdvisor?",
+      "a": "Yes. Shreeya Mundade is a Chartered Accountant (ICAI) and a QuickBooks ProAdvisor (Intuit, since 2022). She sets up, cleans up and runs QuickBooks Online books for eCommerce brands and growing businesses, and migrates clients between QuickBooks, Xero, Zoho Books and NetSuite."
+    },
+    {
+      "q": "Can you help with Sage Intacct and Zoho Books?",
+      "a": "Yes. Alongside QuickBooks Online and Xero, Shreeya works in Sage Intacct, Oracle NetSuite and Zoho Books: month-end close, reconciliations, reporting and migrations. Her site's article on Sage Intacct dimensions explains how she structures reporting there."
+    },
+    {
+      "q": "Is Shreeya Mundade a Top Rated Plus freelancer on Upwork?",
+      "a": "Yes. Her Upwork profile shows Top Rated Plus status, a 100% Job Success Score and a 5.0 rating from verified client reviews: https://www.upwork.com/freelancers/shreeyamundade"
+    },
+    {
       "q": "Do you work with Shopify and Amazon sellers?",
       "a": "Yes, eCommerce is my main focus. I bring Amazon, Shopify and TikTok Shop sales in through A2X and MyWorks, and reconcile Stripe, PayPal, Square, Klarna, Afterpay, Adyen and Payoneer payouts to the bank."
     },
@@ -304,7 +316,8 @@
     "Sage Intacct",
     "Zoho Books",
     "A2X",
-    "MyWorks"
+    "MyWorks",
+    "QuickBooks ProAdvisor"
   ],
   "alumniOf": [
     "The Institute of Chartered Accountants of India",
