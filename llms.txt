@@ -1,9 +1,10 @@
 # Aakash Remesh
 
-> Bookkeeping and accounting systems consultant with 9+ years of experience. Aakash sets up, cleans up and migrates accounting systems (QuickBooks Online, Intuit Enterprise Suite, Sage Intacct, Oracle NetSuite, Zoho Books and Xero) for eCommerce, SaaS, manufacturing and multi-entity businesses in the United States, India, New Zealand and Europe. Based in Kerala, India; works remotely.
+> Accounting Engineer and Sage Intacct Certified Accounting Specialist with 8+ years of experience. Aakash sets up, cleans up and migrates accounting systems (Sage Intacct, QuickBooks Online, Intuit Enterprise Suite, Oracle NetSuite, Zoho Books and Xero) for eCommerce, SaaS, manufacturing and multi-entity businesses in the United States, India, New Zealand and Europe. Based in Kerala, India; works remotely.
 
 ## Services
 
+- Sage Intacct implementation and support: dimensions, multi-entity and intercompany consolidation, bank reconciliation, module configuration and migrations.
 - Accounting system setup: Chart of Accounts, opening balances, bank feeds and integrations, configured from scratch.
 - Platform migrations: QuickBooks Desktop, Xero or spreadsheets to cloud accounting, with opening balances validated and history reconciled.
 - eCommerce reconciliation: Shopify Payments, Amazon, PayPal and Stripe payouts through A2X and MyWorks, including fees, refunds, reserves and COGS.
@@ -34,6 +35,7 @@ Four in-house apps that share one login:
 
 ## Credentials
 
+- Sage Intacct Certified Accounting Specialist (Sage University, credential ID 202917220, issued 4 December 2026, valid to 1 February 2028)
 - QuickBooks Online Certification, Level 2 (Intuit, 2026; QuickBooks Online certified since 2024)
 - Intuit Enterprise Suite Certification (Intuit, 2026); Intuit Bookkeeping Certification
 - Xero Certified Professional, Level 2 and Xero Certified Associate, Level 1 (Xero, 2025, valid to 2027)

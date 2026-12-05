@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://www.aakashremesh.com/</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <image:image>
       <image:loc>https://www.aakashremesh.com/assets/img/aakash-remesh.jpg</image:loc>
       <image:title>Aakash Remesh</image:title>
@@ -24,7 +24,19 @@
   </url>
   <url>
     <loc>https://www.aakashremesh.com/blog</loc>
-    <lastmod>2026-11-11</lastmod>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
+    <loc>https://www.aakashremesh.com/blog/hire-zoho-books-certified-advisor</loc>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
+    <loc>https://www.aakashremesh.com/blog/hire-quickbooks-proadvisor-certified</loc>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
+    <loc>https://www.aakashremesh.com/blog/hire-sage-intacct-certified-accountant</loc>
+    <lastmod>2026-12-05</lastmod>
   </url>
   <url>
     <loc>https://www.aakashremesh.com/blog/accounting-secrets-id-share-with-a-spy</loc>

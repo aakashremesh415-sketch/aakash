@@ -39,7 +39,8 @@ faq.append({
 testimonials = json.loads((SRC / "testimonials.json").read_text())
 
 SERVICES = [
-    ("Accounting System Setup", "Chart of Accounts, opening balances, bank feeds and integrations configured from scratch in QuickBooks Online, Zoho Books, Xero, Sage Intacct or NetSuite."),
+    ("Sage Intacct Implementation and Support", "Sage Intacct setup, dimensions, multi-entity and intercompany consolidation, bank reconciliation, module configuration and migrations, by a Sage Intacct Certified Accounting Specialist."),
+    ("Accounting System Setup", "Chart of Accounts, opening balances, bank feeds and integrations configured from scratch in Sage Intacct, QuickBooks Online, Zoho Books, Xero or NetSuite."),
     ("Accounting Platform Migration", "End-to-end migrations from QuickBooks Desktop, Xero or spreadsheets to cloud accounting, with opening balances validated and history reconciled."),
     ("eCommerce Payout Reconciliation", "Shopify Payments, Amazon, PayPal and Stripe payouts reconciled through A2X and MyWorks, including fees, refunds, reserves and COGS."),
     ("Multi-Entity and Intercompany Accounting", "Due-to/due-from accounts, intercompany eliminations and consolidated reporting for groups with several entities."),
@@ -48,6 +49,7 @@ SERVICES = [
 ]
 
 CREDENTIALS = [
+    ("Sage Intacct Certified Accounting Specialist", "Sage University", "2026-12-04", "202917220", "2028-02-01"),
     ("QuickBooks Online Certification, Level 2", "Intuit", "2026-04-28"),
     ("QuickBooks ProAdvisor Academy, Level 1", "Intuit", "2025-05-21"),
     ("QuickBooks Online Certification", "Intuit", "2024-03-10"),
@@ -67,7 +69,7 @@ AREAS = [
 ]
 
 
-def credential(name, issuer, date):
+def credential(name, issuer, date, cred_id=None, expires=None):
     c = {
         "@type": "EducationalOccupationalCredential",
         "name": name,
@@ -76,6 +78,10 @@ def credential(name, issuer, date):
     }
     if date:
         c["dateCreated"] = date
+    if cred_id:
+        c["identifier"] = cred_id
+    if expires:
+        c["validUntil"] = expires
     return c
 
 
@@ -94,7 +100,7 @@ graph = {
             "@type": "ProfilePage",
             "@id": f"{SITE}/#webpage",
             "url": f"{SITE}/",
-            "name": "Aakash Remesh — Bookkeeping & Accounting Systems Consultant",
+            "name": "Aakash Remesh — Accounting Engineer · Sage Intacct Certified",
             "isPartOf": {"@id": f"{SITE}/#website"},
             "about": {"@id": PERSON_ID},
             "mainEntity": {"@id": PERSON_ID},
@@ -122,17 +128,18 @@ graph = {
             "name": "Aakash Remesh",
             "givenName": "Aakash",
             "familyName": "Remesh",
-            "jobTitle": "Bookkeeping & Accounting Systems Consultant",
-            "description": "Bookkeeping and accounting systems consultant with 9+ years of experience setting up, cleaning up and migrating QuickBooks Online, Sage Intacct, NetSuite, Zoho Books and Xero for eCommerce, SaaS, manufacturing and multi-entity businesses.",
+            "jobTitle": "Accounting Engineer",
+            "alternateName": "Aakash Remesh, Sage Intacct Certified Accounting Specialist",
+            "description": "Accounting Engineer and Sage Intacct Certified Accounting Specialist with 8+ years of experience implementing, cleaning up and migrating Sage Intacct, QuickBooks Online, NetSuite, Zoho Books and Xero for eCommerce, SaaS, manufacturing and multi-entity businesses.",
             "url": f"{SITE}/",
             "image": [PORTRAIT_URL, f"{SITE}/assets/img/og-card.jpg"],
-            "disambiguatingDescription": "Aakash Remesh (R-e-m-e-s-h), an accounting systems consultant from Kerala, India: QuickBooks Online, Sage Intacct, NetSuite, Zoho Books and Xero.",
+            "disambiguatingDescription": "Aakash Remesh (R-e-m-e-s-h), an Accounting Engineer and Sage Intacct Certified Accounting Specialist from Kerala, India: Sage Intacct, QuickBooks Online, NetSuite, Zoho Books and Xero.",
             "mainEntityOfPage": {"@id": f"{SITE}/#webpage"},
             "address": {"@type": "PostalAddress", "addressRegion": "Kerala", "addressCountry": "IN"},
             "worksFor": {"@type": "Organization", "name": "Renocrew Solutions", "url": "https://www.renocrewsolutions.com"},
             "hasOccupation": {
                 "@type": "Occupation",
-                "name": "Accounting Systems Consultant",
+                "name": "Accounting Engineer",
                 "occupationalCategory": "13-2011.00 Accountants and Auditors",
                 "skills": "Bookkeeping, month-end close, ERP migration, multi-entity accounting, eCommerce reconciliation, inventory accounting",
             },
@@ -145,7 +152,7 @@ graph = {
                 "Bookkeeping", "Month-end close", "Chart of Accounts design", "Accounting software migration",
                 "Multi-entity accounting", "Intercompany reconciliation", "eCommerce accounting",
                 "Shopify payout reconciliation", "Inventory accounting", "SaaS revenue recognition",
-                "QuickBooks Online", "Intuit Enterprise Suite", "Sage Intacct", "Oracle NetSuite",
+                "Sage Intacct", "Sage Intacct implementation", "Sage Intacct dimensions", "Sage Intacct multi-entity consolidation", "Sage Intacct migration", "QuickBooks Online", "Intuit Enterprise Suite", "Oracle NetSuite",
                 "Zoho Books", "Xero", "A2X", "MyWorks",
             ],
             "knowsLanguage": ["English", "Hindi", "Malayalam", "Tamil"],
@@ -171,7 +178,7 @@ graph = {
             "@id": f"{SITE}/#business",
             "name": "Aakash Remesh — Bookkeeping & Accounting Systems Consulting",
             "url": f"{SITE}/",
-            "description": "Remote bookkeeping and accounting systems consulting: setups, migrations, cleanups, eCommerce reconciliation, multi-entity accounting and month-end close in QuickBooks Online, Intuit Enterprise Suite, Sage Intacct, NetSuite, Zoho Books and Xero.",
+            "description": "Remote bookkeeping and accounting systems consulting: setups, migrations, cleanups, eCommerce reconciliation, multi-entity accounting and month-end close in Sage Intacct, QuickBooks Online, Intuit Enterprise Suite, NetSuite, Zoho Books and Xero.",
             "image": f"{SITE}/assets/img/og-card.jpg",
             "logo": f"{SITE}/assets/favicon.svg",
             "email": "info@aakashremesh.com",
