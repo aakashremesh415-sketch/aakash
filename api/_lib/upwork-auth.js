@@ -149,6 +149,31 @@ export async function login(code, now = nowMs()) {
 // ---- enrollment: emailed code -> QR / secret -> first code from the app ------------------------
 const codeHash = (code) => createHmac("sha256", key("enroll")).update(String(code)).digest("hex");
 
+// ---- limits on asking for a setup code (each one sends an email to the owner) ----
+// At most ENROLL_IP.max emails per IP address per rolling ENROLL_IP.hours, and ENROLL_DAY_MAX in total per day.
+// Kept in the blob store (hashed IP), so it holds across servers and restarts, not just in one instance's memory.
+export const ENROLL_IP = { max: Number(process.env.UPWORK_ENROLL_PER_IP) || 2, hours: 24 };
+export const ENROLL_DAY_MAX = 6;
+const ipKey = (ip) => `upwork/enroll-ip/${createHash("sha256").update(`${ip}|${process.env.UPWORK_SECRET}`).digest("hex").slice(0, 32)}.json`;
+const ENROLL_ALL = "upwork/enroll-all.json";
+const recent = (doc, now, ms) => (doc.t || []).filter((t) => now - t < ms);
+
+/** Read-only check: may this IP ask for another setup code right now? */
+export async function enrollAllowed(ip, now = nowMs()) {
+  const mine = recent(await readDoc(ipKey(ip), { t: [] }), now, ENROLL_IP.hours * 3600_000);
+  if (mine.length >= ENROLL_IP.max) return { ok: false, why: "ip", retryHours: Math.ceil((mine[0] + ENROLL_IP.hours * 3600_000 - now) / 3600_000) };
+  const all = recent(await readDoc(ENROLL_ALL, { t: [] }), now, 24 * 3600_000);
+  if (all.length >= ENROLL_DAY_MAX) return { ok: false, why: "day" };
+  return { ok: true };
+}
+/** Counts one sent code against the IP and the daily total. */
+export async function enrollCount(ip, now = nowMs()) {
+  const mine = recent(await readDoc(ipKey(ip), { t: [] }), now, ENROLL_IP.hours * 3600_000);
+  const all = recent(await readDoc(ENROLL_ALL, { t: [] }), now, 24 * 3600_000);
+  await writeDoc(ipKey(ip), { t: [...mine, now] });
+  await writeDoc(ENROLL_ALL, { t: [...all, now] });
+}
+
 /** Starts enrollment: returns the code to email (never sent to the browser) or an error. */
 export async function enrollStart(name, now = nowMs()) {
   const auth = await readAuth();

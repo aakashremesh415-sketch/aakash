@@ -184,3 +184,31 @@ test("publishing is refused without the right key, for a wrong shape, or when to
   assert.equal((await publish({ ...report(), pad: "x".repeat(4_100_000) })).status, 413);
   assert.equal(mem._map.has("upwork/data.json"), false, "nothing stored");
 });
+
+// ---- limits on asking for a setup code ----
+const startFrom = (ip, name = "Aakash") => post({ action: "enroll-start", name }, undefined, ip);
+const clearPending = () => mem._map.delete("upwork/pending.json"); // skip the one-minute cooldown between codes
+
+test("a setup code can be requested only twice from one IP, then it is refused", async () => {
+  assert.equal((await startFrom("203.0.113.7")).status, 200); clearPending();
+  assert.equal((await startFrom("203.0.113.7", "Shreeya")).status, 200); clearPending();
+  const third = await startFrom("203.0.113.7");
+  assert.equal(third.status, 429);
+  assert.match((await third.json()).error, /only be requested 2 times from one network/);
+  assert.equal(sent.length, 2, "no third email was sent");
+  assert.equal((await startFrom("203.0.113.8")).status, 200, "another IP is not affected");
+});
+
+test("the IP limit lifts after 24 hours, and stored IPs are hashed", async () => {
+  await startFrom("203.0.113.9"); clearPending(); await startFrom("203.0.113.9"); clearPending();
+  assert.equal((await startFrom("203.0.113.9")).status, 429);
+  assert.equal((await A.enrollAllowed("203.0.113.9", Date.now() + 25 * 3600_000)).ok, true);
+  assert.ok(![...mem._map.keys()].some((k) => k.includes("203.0.113.9")), "the IP itself is never stored");
+});
+
+test("at most 6 setup codes a day in total, whatever the IPs", async () => {
+  for (let i = 1; i <= 6; i++) { assert.equal((await startFrom(`198.51.100.${i}`)).status, 200); clearPending(); }
+  const r = await startFrom("198.51.100.99");
+  assert.equal(r.status, 429);
+  assert.match((await r.json()).error, /requested today/);
+});

@@ -59,6 +59,12 @@ export async function POST(req) {
       const name = clean(body.name, 30);
       if (!name) return json(400, { ok: false, error: "Choose or type a name for this authenticator." });
       if (limited("upwork-enroll", ip, 3)) return json(429, { ok: false, error: "Too many requests. Try again later." });
+      const q = await A.enrollAllowed(ip);
+      if (!q.ok) {
+        return json(429, { ok: false, error: q.why === "ip"
+          ? `A setup code can only be requested ${A.ENROLL_IP.max} times from one network. Try again in about ${q.retryHours} hour${q.retryHours === 1 ? "" : "s"}, or ask Aakash.`
+          : "Too many setup codes were requested today. Try again tomorrow, or ask Aakash." });
+      }
       const r = await A.enrollStart(name);
       if (r.error === "full") return json(409, { ok: false, error: `Up to ${A.MAX_DEVICES} authenticators can be added. Remove one first.` });
       if (r.error === "wait") return json(429, { ok: false, error: "A code was just sent. Wait a minute before asking for another." });
@@ -68,6 +74,7 @@ export async function POST(req) {
         console.error("[upwork] enrollment email failed", err);
         return json(502, { ok: false, error: "The email could not be sent. Try again." });
       }
+      await A.enrollCount(ip); // a code was sent: counts toward this IP's limit
       return json(200, { ok: true });
     }
 
