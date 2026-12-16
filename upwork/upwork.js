@@ -200,12 +200,6 @@ function render() {
   else if (m.earnings) notes.push(`Earnings cover ${m.earnings.months} complete calendar month${m.earnings.months > 1 ? "s" : ""} inside this range.`);
   const n = $("#notice"); n.hidden = !notes.length; n.textContent = notes.join(" ");
 
-  $("#takeaway").textContent = m.nodata ? `${label} has no synced data yet. Current balances show below where they are known.`
-    : m.L.length || m.sent
-      ? `${label}: ${int(m.spent)} Connects spent on ${m.appCount} application${m.appCount === 1 ? "" : "s"}, ${int(m.refunded)} back in refunds` +
-        (m.earnings ? `, and ${usd(m.earnings.earned)} earned net from invoiced work.` : ".")
-      : "There is no Connects activity in this range.";
-
   const bal = snapField(accts, "connects_balance");
   fill("#connects-cards", [
     card("Spent", dash(m.spent, int), "Applications, boosts and the availability badge"),
@@ -220,7 +214,7 @@ function render() {
     card("Earned, net of fees", m.earnings ? usd(m.earnings.earned) : "—", m.earnings ? `${usd(m.earnings.billed)} billed, ${usd(m.earnings.fee)} Upwork fee. Invoiced work only` : (m.nodata ? "Not synced yet" : "No complete month in range")),
     card("Connects cost after refunds", dash(m.costUsd, usd), `Valued at ${usd(DATA.connect_usd)} per Connect, Upwork's list price`),
     card("Connects purchased", m.nodata ? "—" : usd(m.purchasedUsd), m.nodata ? "Not synced yet" : `${int(m.purchasedConnects)} Connects bought in range, at the price on Upwork's invoices`),
-    card("Pending release", pend.value == null ? "—" : usd(pend.value), pendG.value == null ? "Not synced yet" : `${usd(pendG.value)} gross. Current, not filtered`),
+    card("Pending release", pend.value == null ? "—" : usd(pend.value), pendG.value == null ? (pend.value == null ? "Not synced yet" : "Current, not filtered") : `${usd(pendG.value)} gross. Current, not filtered`),
     card("Available to withdraw", avail.value == null ? "—" : usd(avail.value), [asOf ? `Read ${prettyDay(asOf.slice(0, 10))}` : "Not synced yet", partial(avail)].filter(Boolean).join(". ")),
   ]);
 

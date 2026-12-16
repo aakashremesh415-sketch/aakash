@@ -154,7 +154,6 @@ test("dashboard filters change the numbers", { skip: !REAL }, async () => {
   await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
   const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, " ").trim();
   assert.match(await text("#connects-cards"), /Spent 300/i);
-  assert.match(await text("#takeaway"), /300 Connects spent on 16 applications, 44 back in refunds/i);
   assert.match(await text("#money-cards"), /\$8\.49/i);
   await page.selectOption("#f-period", "nov");
   assert.match(await text("#connects-cards"), /Spent 727/i);
@@ -180,6 +179,7 @@ test("account filter: All plus each account, earnings by month per account, no a
   assert.deepEqual(options, ["All accounts", "Aakash Remesh", "Shreeya", "Sanskar", "Juhi"]);
   assert.equal(await page.inputValue("#f-account"), "all");
   assert.equal(await page.locator("#apps-table").count(), 0, "applications table is gone");
+  assert.equal(await page.locator("#takeaway").count(), 0, "no written summary sentence");
 
   // All accounts: only Aakash has synced data, so totals match his; balances add what is known.
   assert.match(await text("#connects-cards"), /Spent 300/i);
@@ -215,7 +215,6 @@ test("account filter: All plus each account, earnings by month per account, no a
   assert.match(await text("#connects-cards"), /Connects balance 311/i);
   assert.match(await text("#connects-cards"), /Spent —/i);
   assert.match(await text("#money-cards"), /Available to withdraw \$255\.85/i);
-  assert.match(await text("#takeaway"), /Shreeya has no synced data yet/i);
   assert.match(await text("#fees-table tbody"), /Not synced yet/);
   assert.match(await text("#synced"), /^Last synced: balances only, 16 Dec 2026, 18:11 IST/);
 
