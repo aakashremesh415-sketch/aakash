@@ -7,13 +7,23 @@
   "redirects": [
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "linkedin.aakashremesh.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "linkedin.aakashremesh.com"
+        }
+      ],
       "destination": "https://www.linkedin.com/in/aakashremesh/",
       "permanent": false
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "upwork.aakashremesh.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "upwork.aakashremesh.com"
+        }
+      ],
       "destination": "https://www.upwork.com/freelancers/~01dfe8e2fc663ed9ec",
       "permanent": false
     }
@@ -71,6 +81,32 @@
         {
           "key": "Content-Type",
           "value": "text/markdown; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/upwork/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/upwork",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }

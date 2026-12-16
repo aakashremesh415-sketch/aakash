@@ -4,6 +4,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /cancel
+Disallow: /upwork
 
 # AI search and assistant crawlers: explicitly allowed.
 User-agent: GPTBot
@@ -22,5 +23,6 @@ User-agent: CCBot
 Allow: /
 Disallow: /api/
 Disallow: /cancel
+Disallow: /upwork
 
 Sitemap: https://www.aakashremesh.com/sitemap.xml

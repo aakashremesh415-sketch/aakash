@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>Upwork Dashboard — Aakash Remesh</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/upwork/upwork.css">
+</head>
+<body>
+  <main class="lock" id="lock">
+    <form class="lock__box" id="lock-form" autocomplete="off">
+      <p class="eyebrow">Private</p>
+      <h1>Upwork dashboard</h1>
+      <p class="muted">Enter the password to view the report.</p>
+      <label for="pw" class="sr">Password</label>
+      <input id="pw" name="pw" type="password" autocomplete="current-password" required autofocus>
+      <button class="btn" type="submit" id="unlock">Unlock</button>
+      <p class="status" id="lock-status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+
+  <div class="up" id="app" hidden>
+    <header class="top">
+      <div>
+        <h1>Upwork Freelancer Dashboard</h1>
+        <p class="meta" id="meta"></p>
+      </div>
+      <button class="btn btn--ghost" type="button" id="lock-again">Lock</button>
+    </header>
+
+    <section class="filters" aria-label="Filters">
+      <div class="field">
+        <label for="f-account">User</label>
+        <select id="f-account"></select>
+      </div>
+      <div class="field">
+        <label for="f-period">Period</label>
+        <select id="f-period"></select>
+      </div>
+      <div class="field" id="custom-from" hidden>
+        <label for="f-from">From</label>
+        <input id="f-from" type="date">
+      </div>
+      <div class="field" id="custom-to" hidden>
+        <label for="f-to">To</label>
+        <input id="f-to" type="date">
+      </div>
+    </section>
+    <p class="notice" id="notice" hidden></p>
+
+    <p class="lede" id="takeaway"></p>
+
+    <section aria-labelledby="h-connects">
+      <h2 id="h-connects">Connects</h2>
+      <div class="grid" id="connects-cards"></div>
+    </section>
+
+    <section aria-labelledby="h-money">
+      <h2 id="h-money">Money</h2>
+      <div class="grid" id="money-cards"></div>
+    </section>
+
+    <section aria-labelledby="h-daily">
+      <h2 id="h-daily">Connects spent and received back, by day</h2>
+      <div class="legend"><span><i class="sw sw0"></i>Spent</span><span><i class="sw sw1"></i>Received back (refunds)</span></div>
+      <div class="chart" id="chart"></div>
+    </section>
+
+    <div class="cols">
+      <section aria-labelledby="h-where">
+        <h2 id="h-where">Where the Connects went</h2>
+        <div class="scroll" tabindex="0" role="region" aria-label="Connects by type"><table id="cat-table"><thead><tr><th>Type</th><th class="n">Entries</th><th class="n">Connects</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section aria-labelledby="h-pipe">
+        <h2 id="h-pipe">Proposals and profile</h2>
+        <div class="grid grid--tight" id="pipe-cards"></div>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-apps">
+      <h2 id="h-apps">Applications</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="Applications"><table id="apps-table"><thead><tr><th>Date</th><th>Job</th><th class="n">Connects</th><th>Boosted</th><th>Viewed</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section aria-labelledby="h-earn">
+      <h2 id="h-earn">Earnings by month</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="Earnings by month"><table id="earn-table"><thead><tr><th>Month</th><th class="n">Billed</th><th class="n">Upwork fee</th><th class="n">Earned, net</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <details class="notes">
+      <summary>How these numbers are worked out</summary>
+      <p id="notes-text"></p>
+    </details>
+  </div>
+  <script src="/upwork/upwork.js" defer></script>
+</body>
+</html>
