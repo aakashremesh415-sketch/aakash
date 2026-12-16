@@ -214,18 +214,22 @@ function renderClients(accts, r) {
   live.forEach((a) => a.earnings.forEach((e) => { if (!mon.has(e.key)) mon.set(e.key, e); }));
   const all = live.flatMap((a) => (a.clients || []).map((c) => ({ ...c, account: a.name })));
   const inRange = all.filter((c) => { const e = mon.get(c.key); return e && e.from >= r.start && e.to <= r.end; });
-  // One table: clients down the left, one column per account, a net total over the whole selected period (not by month).
+  // One table: clients down the left, one column per account (gross earnings), over the whole selected period (not by month).
   const names = accts.map((a) => a.name);
-  $("#client-table thead tr").replaceChildren(th("Client"), ...names.map((n) => th(n, "n")), th("Total, net", "n"), th("Share of net", "n"));
+  $("#client-table thead tr").replaceChildren(th("Client"), ...names.map((n) => th(n, "n")), th("Total gross", "n"), th("Upwork fee", "n"), th("Net earned", "n"), th("Share of gross", "n"));
   if (!live.length) { fill("#client-table tbody", [rowOf([["Not synced yet"]])]); return; }
   if (!inRange.length) { fill("#client-table tbody", [rowOf([["No complete month with earnings in this range"]])]); return; }
   const g = new Map();
-  inRange.forEach((c) => { const o = g.get(c.client) || { client: c.client, by: {}, total: 0 }; o.by[c.account] = (o.by[c.account] || 0) + c.earned; o.total += c.earned; g.set(c.client, o); });
-  const list = [...g.values()].sort((x, y) => y.total - x.total);
-  const grand = list.reduce((s, x) => s + x.total, 0);
+  inRange.forEach((c) => {
+    const o = g.get(c.client) || { client: c.client, by: {}, gross: 0, fee: 0, net: 0 };
+    const gross = c.billed == null ? c.earned : c.billed, fee = c.billed == null ? 0 : c.fee;
+    o.by[c.account] = (o.by[c.account] || 0) + gross; o.gross += gross; o.fee += fee; o.net += c.earned; g.set(c.client, o);
+  });
+  const list = [...g.values()].sort((x, y) => y.gross - x.gross);
+  const grand = list.reduce((s, x) => s + x.gross, 0), sum = (k) => list.reduce((s, x) => s + x[k], 0);
   const cellOf = (v) => [v ? usd(v) : "—", "n"];
-  const rows = list.map((x) => rowOf([[x.client], ...names.map((n) => cellOf(x.by[n])), [usd(x.total), "n"], [grand ? `${(x.total / grand * 100).toFixed(1)}%` : "—", "n"]]));
-  const foot = rowOf([["Total"], ...names.map((n) => [usd(list.reduce((s, x) => s + (x.by[n] || 0), 0)), "n"]), [usd(grand), "n"], ["100%", "n"]]);
+  const rows = list.map((x) => rowOf([[x.client], ...names.map((n) => cellOf(x.by[n])), [usd(x.gross), "n"], [usd(-x.fee), "n"], [usd(x.net), "n"], [grand ? `${(x.gross / grand * 100).toFixed(1)}%` : "—", "n"]]));
+  const foot = rowOf([["Total"], ...names.map((n) => [usd(list.reduce((s, x) => s + (x.by[n] || 0), 0)), "n"]), [usd(grand), "n"], [usd(-sum("fee")), "n"], [usd(sum("net")), "n"], ["100%", "n"]]);
   foot.className = "total";
   fill("#client-table tbody", [...rows, foot]);
 }

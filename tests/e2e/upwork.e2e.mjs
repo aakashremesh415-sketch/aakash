@@ -248,10 +248,12 @@ test("report: balance movement counts every Connects line, clients are broken ou
   const clients = await text("#client-table tbody");
   // clients down the left, accounts across the top, one total per client (no month split)
   const head = await text("#client-table thead");
-  assert.match(head, /^Client .*Aakash.* Total, net Share of net$/i);
-  assert.match(clients, /^Jason Berger \$1,935\.67 — — — \$1,935\.67 67\.1%/);
-  assert.match(clients, /Kevin Coons \$896\.53 — — — \$896\.53 31\.1%/);
-  assert.match(clients, /Total \$2,883\.14 \$0\.00 \$0\.00 \$0\.00 \$2,883\.14 100%$/);
+  assert.match(head, /^Client .*Aakash.* Total gross Upwork fee Net earned Share of gross$/i);
+  assert.match(clients, /^Jason Berger \$2,280\.00 — — — \$2,280\.00 −\$342\.03 \$1,935\.67 67\.1%/);
+  assert.match(clients, /Kevin Coons \$1,056\.00 — — — \$1,056\.00 −\$158\.40 \$896\.53 31\.1%/);
+  assert.match(clients, /Total \$3,396\.00 \$0\.00 \$0\.00 \$0\.00 \$3,396\.00 −\$509\.43 \$2,883\.14 100%$/);
+  // the gross total equals the gross earnings in the table above
+  assert.match(await text("#fees-table"), /\$3,396\.00/);
   assert.equal(await page.locator("#client-month-table").count(), 0);
 
   // collapse and expand
