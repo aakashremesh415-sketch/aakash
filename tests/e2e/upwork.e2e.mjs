@@ -246,12 +246,13 @@ test("report: balance movement counts every Connects line, clients are broken ou
 
   await page.selectOption("#f-period", "since");
   const clients = await text("#client-table tbody");
-  assert.match(clients, /Jason Berger Aakash Remesh \$2,280\.00 −\$342\.03 \$1,935\.67 67\.1%/);
-  assert.match(clients, /Kevin Coons Aakash Remesh \$1,056\.00 −\$158\.40 \$896\.53 31\.1%/);
-  assert.match(clients, /Total \$3,396\.00 −\$509\.43 \$2,883\.14 100%/);
-  const byMonth = await text("#client-month-table");
-  assert.match(byMonth, /Month Jason Berger Kevin Coons Thomas O'Connell Total, net/i);
-  assert.match(byMonth, /July 2026 \$1,103\.68 \$289\.51 — \$1,393\.19/);
+  // clients down the left, accounts across the top, one total per client (no month split)
+  const head = await text("#client-table thead");
+  assert.match(head, /^Client .*Aakash.* Total, net Share of net$/i);
+  assert.match(clients, /^Jason Berger \$1,935\.67 — — — \$1,935\.67 67\.1%/);
+  assert.match(clients, /Kevin Coons \$896\.53 — — — \$896\.53 31\.1%/);
+  assert.match(clients, /Total \$2,883\.14 \$0\.00 \$0\.00 \$0\.00 \$2,883\.14 100%$/);
+  assert.equal(await page.locator("#client-month-table").count(), 0);
 
   // collapse and expand
   assert.equal(await page.locator("details.sec[open]").count(), 8);

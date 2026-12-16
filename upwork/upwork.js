@@ -213,34 +213,21 @@ function renderClients(accts, r) {
   const mon = new Map();
   live.forEach((a) => a.earnings.forEach((e) => { if (!mon.has(e.key)) mon.set(e.key, e); }));
   const all = live.flatMap((a) => (a.clients || []).map((c) => ({ ...c, account: a.name })));
-  const multi = accts.length > 1;
   const inRange = all.filter((c) => { const e = mon.get(c.key); return e && e.from >= r.start && e.to <= r.end; });
-  const money = (v) => (v == null ? "—" : usd(v));
-  $("#client-table thead tr").replaceChildren(th("Client"), ...(multi ? [th("Account")] : []), th("Gross earnings", "n"), th("Upwork fee", "n"), th("Net earned", "n"), th("Share of net", "n"));
-  if (!live.length) { fill("#client-table tbody", [rowOf([["Not synced yet"]])]); }
-  else if (!inRange.length) { fill("#client-table tbody", [rowOf([["No complete month with earnings in this range"]])]); }
-  else {
-    const g = new Map();
-    inRange.forEach((c) => { const k = c.client + "|" + (multi ? c.account : ""); const o = g.get(k) || { client: c.client, account: c.account, billed: 0, fee: 0, earned: 0, known: true }; if (c.billed == null) o.known = false; else { o.billed += c.billed; o.fee += c.fee; } o.earned += c.earned; g.set(k, o); });
-    const list = [...g.values()].sort((x, y) => y.earned - x.earned);
-    const total = list.reduce((s, x) => s + x.earned, 0);
-    const rows = list.map((x) => rowOf([[x.client], ...(multi ? [[x.account]] : []), [x.known ? money(x.billed) : "—", "n"], [x.known ? money(-x.fee) : "—", "n"], [usd(x.earned), "n"], [total ? `${(x.earned / total * 100).toFixed(1)}%` : "—", "n"]]));
-    const allKnown = list.every((x) => x.known);
-    const foot = rowOf([["Total"], ...(multi ? [[""]] : []), [allKnown ? usd(list.reduce((s, x) => s + x.billed, 0)) : "—", "n"], [allKnown ? usd(-list.reduce((s, x) => s + x.fee, 0)) : "—", "n"], [usd(total), "n"], ["100%", "n"]]);
-    foot.className = "total";
-    fill("#client-table tbody", [...rows, foot]);
-  }
-  // by month
-  const clients = [...new Set(all.map((c) => c.client))].sort();
-  const months = [...mon.values()].sort((x, y) => x.from.localeCompare(y.from));
-  $("#client-month-table thead tr").replaceChildren(th("Month"), ...clients.map((c) => th(c, "n")), th("Total, net", "n"));
-  if (!live.length || !clients.length) { fill("#client-month-table tbody", [rowOf([[live.length ? "No client detail yet" : "Not synced yet"]])]); return; }
-  const cell = (key, c) => all.filter((x) => x.key === key && x.client === c).reduce((s, x) => s + x.earned, 0);
-  const body = months.map((mo) => { const vals = clients.map((c) => cell(mo.key, c)); return rowOf([[mo.label], ...vals.map((v) => [v ? usd(v) : "—", "n"]), [usd(vals.reduce((s, v) => s + v, 0)), "n"]]); });
-  const totals = clients.map((c) => months.reduce((s, mo) => s + cell(mo.key, c), 0));
-  const foot = rowOf([["Subtotal"], ...totals.map((v) => [usd(v), "n"]), [usd(totals.reduce((s, v) => s + v, 0)), "n"]]);
+  // One table: clients down the left, one column per account, a net total over the whole selected period (not by month).
+  const names = accts.map((a) => a.name);
+  $("#client-table thead tr").replaceChildren(th("Client"), ...names.map((n) => th(n, "n")), th("Total, net", "n"), th("Share of net", "n"));
+  if (!live.length) { fill("#client-table tbody", [rowOf([["Not synced yet"]])]); return; }
+  if (!inRange.length) { fill("#client-table tbody", [rowOf([["No complete month with earnings in this range"]])]); return; }
+  const g = new Map();
+  inRange.forEach((c) => { const o = g.get(c.client) || { client: c.client, by: {}, total: 0 }; o.by[c.account] = (o.by[c.account] || 0) + c.earned; o.total += c.earned; g.set(c.client, o); });
+  const list = [...g.values()].sort((x, y) => y.total - x.total);
+  const grand = list.reduce((s, x) => s + x.total, 0);
+  const cellOf = (v) => [v ? usd(v) : "—", "n"];
+  const rows = list.map((x) => rowOf([[x.client], ...names.map((n) => cellOf(x.by[n])), [usd(x.total), "n"], [grand ? `${(x.total / grand * 100).toFixed(1)}%` : "—", "n"]]));
+  const foot = rowOf([["Total"], ...names.map((n) => [usd(list.reduce((s, x) => s + (x.by[n] || 0), 0)), "n"]), [usd(grand), "n"], ["100%", "n"]]);
   foot.className = "total";
-  fill("#client-month-table tbody", [...body, foot]);
+  fill("#client-table tbody", [...rows, foot]);
 }
 
 // ---------- last synced ----------
