@@ -79,9 +79,24 @@ function snapField(accts, key) {
 const partial = (f) => (f.value != null && f.known < f.of ? `Known for ${f.known} of ${f.of} accounts` : "");
 
 // ---------- computation ----------
+// A Connects top-up shows in the ledger as a plus line. If Upwork's invoices list a purchase of the same size on the same
+// day, that line is a purchase, so it can never be counted as a refund.
+function ledgerOf(a) {
+  if (a._ledger) return a._ledger;
+  const buys = (a.purchases || []).map((p) => ({ ...p, used: false }));
+  a._ledger = a.ledger.map((x) => {
+    if (x.amount > 0 && x.category !== "Purchase") {
+      const b = buys.find((p) => !p.used && p.day === x.day && p.connects === x.amount);
+      if (b) { b.used = true; return { ...x, category: "Purchase" }; }
+    }
+    return x;
+  });
+  return a._ledger;
+}
+
 function compute(accts, r) {
   const live = syncedOf(accts);
-  const L = live.flatMap((a) => a.ledger).filter((x) => x.day >= r.start && x.day <= r.end);
+  const L = live.flatMap((a) => ledgerOf(a)).filter((x) => x.day >= r.start && x.day <= r.end);
   const sum = (rows) => rows.reduce((s, x) => s + Number(x.amount), 0);
   const by = (c) => L.filter((x) => x.category === c);
   const spent = -sum(L.filter((x) => x.amount < 0));
@@ -161,6 +176,73 @@ function renderEarnings(accts, r) {
   fill("#fees-table tbody", [...rows, ...tail]);
 }
 
+// ---------- Connects balance movement ----------
+function renderBalance(accts, r, m) {
+  const live = syncedOf(accts), tb = $("#bal-table tbody"), note = $("#bal-note");
+  if (!live.length) { fill("#bal-table tbody", [rowOf([["Not synced yet"], ["—", "n"]])]); note.textContent = ""; return; }
+  const L = live.flatMap((a) => ledgerOf(a));
+  const inR = L.filter((x) => x.day >= r.start && x.day <= r.end);
+  const sum = (rows, f) => rows.filter(f).reduce((s, x) => s + Number(x.amount), 0);
+  const cat = (c) => sum(inR, (x) => x.category === c);
+  const rows = [
+    ["Purchased", cat("Purchase")], ["Free bonus and interview rewards", cat("Free bonus") + cat("Interview reward")], ["Refunded", cat("Refund")],
+    ["Applications", cat("Application")], ["Boost deposits and charges", cat("Boost deposit") + cat("Boost charge")], ["Availability badge", cat("Availability badge")], ["Other", cat("Other")],
+  ];
+  const net = rows.reduce((s, x) => s + x[1], 0);
+  const bals = live.map((a) => a.snapshot && a.snapshot.connects_balance);
+  const haveBal = bals.every((b) => b != null);
+  const now = haveBal ? bals.reduce((s, b) => s + b, 0) : null;
+  const after = L.filter((x) => x.day > r.end).reduce((s, x) => s + Number(x.amount), 0);
+  const closing = now == null ? null : now - after;
+  const canOpen = closing != null && r.start >= DATA.connects_from;
+  const out = [];
+  if (canOpen) out.push(rowOf([["Opening balance"], [int(closing - net), "n"]]));
+  rows.forEach(([label, v]) => { const tr = rowOf([[label], [signed(v), "n"]]); if (v < 0) tr.className = "neg"; out.push(tr); });
+  const tot = rowOf([["Net movement"], [signed(net), "n"]]); tot.className = "total sub"; out.push(tot);
+  if (canOpen) { const c = rowOf([[r.end >= DATA.connects_to ? "Closing balance (matches Upwork)" : "Closing balance"], [int(closing), "n"]]); c.className = "total"; out.push(c); }
+  fill("#bal-table tbody", out);
+  const bits = ["Every Connects line counts once: a top-up is a purchase, never a refund."];
+  if (!canOpen) bits.push(r.start < DATA.connects_from ? `Opening and closing balances need the full history, which starts ${prettyDay(DATA.connects_from)}.` : "Balances show once every synced account's balance is known.");
+  if (live.length < accts.length) bits.push("Accounts that are not synced are left out.");
+  note.textContent = bits.join(" ");
+}
+
+// ---------- earnings by client ----------
+function renderClients(accts, r) {
+  const live = syncedOf(accts), th = (t, c) => el("th", c || "", t);
+  const mon = new Map();
+  live.forEach((a) => a.earnings.forEach((e) => { if (!mon.has(e.key)) mon.set(e.key, e); }));
+  const all = live.flatMap((a) => (a.clients || []).map((c) => ({ ...c, account: a.name })));
+  const multi = accts.length > 1;
+  const inRange = all.filter((c) => { const e = mon.get(c.key); return e && e.from >= r.start && e.to <= r.end; });
+  const money = (v) => (v == null ? "—" : usd(v));
+  $("#client-table thead tr").replaceChildren(th("Client"), ...(multi ? [th("Account")] : []), th("Gross earnings", "n"), th("Upwork fee", "n"), th("Net earned", "n"), th("Share of net", "n"));
+  if (!live.length) { fill("#client-table tbody", [rowOf([["Not synced yet"]])]); }
+  else if (!inRange.length) { fill("#client-table tbody", [rowOf([["No complete month with earnings in this range"]])]); }
+  else {
+    const g = new Map();
+    inRange.forEach((c) => { const k = c.client + "|" + (multi ? c.account : ""); const o = g.get(k) || { client: c.client, account: c.account, billed: 0, fee: 0, earned: 0, known: true }; if (c.billed == null) o.known = false; else { o.billed += c.billed; o.fee += c.fee; } o.earned += c.earned; g.set(k, o); });
+    const list = [...g.values()].sort((x, y) => y.earned - x.earned);
+    const total = list.reduce((s, x) => s + x.earned, 0);
+    const rows = list.map((x) => rowOf([[x.client], ...(multi ? [[x.account]] : []), [x.known ? money(x.billed) : "—", "n"], [x.known ? money(-x.fee) : "—", "n"], [usd(x.earned), "n"], [total ? `${(x.earned / total * 100).toFixed(1)}%` : "—", "n"]]));
+    const allKnown = list.every((x) => x.known);
+    const foot = rowOf([["Total"], ...(multi ? [[""]] : []), [allKnown ? usd(list.reduce((s, x) => s + x.billed, 0)) : "—", "n"], [allKnown ? usd(-list.reduce((s, x) => s + x.fee, 0)) : "—", "n"], [usd(total), "n"], ["100%", "n"]]);
+    foot.className = "total";
+    fill("#client-table tbody", [...rows, foot]);
+  }
+  // by month
+  const clients = [...new Set(all.map((c) => c.client))].sort();
+  const months = [...mon.values()].sort((x, y) => x.from.localeCompare(y.from));
+  $("#client-month-table thead tr").replaceChildren(th("Month"), ...clients.map((c) => th(c, "n")), th("Total, net", "n"));
+  if (!live.length || !clients.length) { fill("#client-month-table tbody", [rowOf([[live.length ? "No client detail yet" : "Not synced yet"]])]); return; }
+  const cell = (key, c) => all.filter((x) => x.key === key && x.client === c).reduce((s, x) => s + x.earned, 0);
+  const body = months.map((mo) => { const vals = clients.map((c) => cell(mo.key, c)); return rowOf([[mo.label], ...vals.map((v) => [v ? usd(v) : "—", "n"]), [usd(vals.reduce((s, v) => s + v, 0)), "n"]]); });
+  const totals = clients.map((c) => months.reduce((s, mo) => s + cell(mo.key, c), 0));
+  const foot = rowOf([["Subtotal"], ...totals.map((v) => [usd(v), "n"]), [usd(totals.reduce((s, v) => s + v, 0)), "n"]]);
+  foot.className = "total";
+  fill("#client-month-table tbody", [...body, foot]);
+}
+
 // ---------- last synced ----------
 // "Last synced" is shown in India time (IST), whatever time zone the browser is in.
 const IST = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -212,7 +294,7 @@ function render() {
   const asOf = accts.map((a) => a.snapshot && a.snapshot.as_of).filter(Boolean).sort().at(-1);
   fill("#money-cards", [
     card("Earned, net of fees", m.earnings ? usd(m.earnings.earned) : "—", m.earnings ? `${usd(m.earnings.billed)} billed, ${usd(m.earnings.fee)} Upwork fee. Invoiced work only` : (m.nodata ? "Not synced yet" : "No complete month in range")),
-    card("Connects cost after refunds", dash(m.costUsd, usd), `Valued at ${usd(DATA.connect_usd)} per Connect, Upwork's list price`),
+    card("Connects used, net of refunds", m.nodata ? "—" : int(m.spent - m.refunded), m.nodata ? "Not synced yet" : `Spent minus refunded, worth ${usd(m.costUsd)} at ${usd(DATA.connect_usd)} each. Cash paid is Connects purchased`),
     card("Connects purchased", m.nodata ? "—" : usd(m.purchasedUsd), m.nodata ? "Not synced yet" : `${int(m.purchasedConnects)} Connects bought in range, at the price on Upwork's invoices`),
     card("Pending release", pend.value == null ? "—" : usd(pend.value), pendG.value == null ? (pend.value == null ? "Not synced yet" : "Current, not filtered") : `${usd(pendG.value)} gross. Current, not filtered`),
     card("Available to withdraw", avail.value == null ? "—" : usd(avail.value), [asOf ? `Read ${prettyDay(asOf.slice(0, 10))}` : "Not synced yet", partial(avail)].filter(Boolean).join(". ")),
@@ -233,12 +315,14 @@ function render() {
   ]);
 
   renderEarnings(accts, r);
+  renderBalance(accts, r, m);
+  renderClients(accts, r);
 
   $("#notes-text").textContent =
     "Connects come from the Upwork Connects ledger. Spent is every negative entry. Received back is refunds only; free bonus and interview rewards are counted with the Connects you bought. " +
     `The dollar cost uses ${usd(DATA.connect_usd)} per Connect, Upwork's list price, which is an assumption: the price paid for each Connects purchase was not in the data. ` +
     "Earnings cover invoiced billings only; hours logged and not yet invoiced are missing, and pending money is shown separately as of the last read. " +
-    "Choosing All accounts adds up every account that has synced; accounts that have not synced are left out and named above, and balances show how many accounts they cover. " +
+    "The Connects balance movement counts every line once: purchases, free Connects, refunds and what was spent add up to the change in balance. Clients come from each month's earnings. Choosing All accounts adds up every account that has synced; accounts that have not synced are left out and named above, and balances show how many accounts they cover. " +
     "Viewed counts use the proposals sent inside the range. " +
     `Report generated ${prettyDay(DATA.generated.slice(0, 10))}; it is a snapshot and does not update by itself.`;
 
@@ -310,6 +394,20 @@ function renderDevices(devices) {
   }));
 }
 
+// ---------- collapsible sections (open/closed is remembered in this browser) ----------
+const SEC_KEY = "upwork-sections";
+const secState = () => { try { return JSON.parse(localStorage.getItem(SEC_KEY) || "{}"); } catch { return {}; } };
+function setupSections() {
+  const st = secState();
+  document.querySelectorAll("details.sec").forEach((d) => {
+    if (st[d.dataset.sec] === false) d.open = false;
+    d.addEventListener("toggle", () => { try { const o = secState(); o[d.dataset.sec] = d.open; localStorage.setItem(SEC_KEY, JSON.stringify(o)); } catch { /* storage unavailable */ } });
+  });
+  const all = (open) => document.querySelectorAll("details.sec").forEach((d) => { d.open = open; });
+  $("#expand-all").addEventListener("click", () => all(true));
+  $("#collapse-all").addEventListener("click", () => all(false));
+}
+
 // ---------- setup ----------
 function setup() {
   fill("#f-account", [["all", "All accounts"], ...DATA.accounts.map((a) => [a.id, a.name])].map(([v, t]) => { const o = el("option", "", t); o.value = v; return o; }));
@@ -322,9 +420,11 @@ function setup() {
   let t; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (DATA) render(); }, 150); });
 }
 
+let sectionsReady = false;
 function showApp(report) {
   DATA = report.data;
   setup();
+  if (!sectionsReady) { setupSections(); sectionsReady = true; }
   renderDevices(report.devices);
   $("#lock").hidden = true; $("#app").hidden = false;
   render();

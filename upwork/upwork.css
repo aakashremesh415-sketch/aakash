@@ -111,3 +111,15 @@ tr.total.sub td { font-weight: 500; border-top: 1px solid var(--line); color: va
 .synced { color: var(--accent); }
 
 .or { margin-top: 6px; font-size: 13px; }
+
+details.sec { border-top: 1px solid var(--line); padding-top: 12px; }
+details.sec > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary::before { content: "▸"; color: var(--muted); font-size: 14px; transition: transform .15s; }
+details.sec[open] > summary::before { transform: rotate(90deg); }
+details.sec > summary h2 { margin: 0; }
+details.sec[open] > summary { margin-bottom: 12px; }
+details.sec > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.sectools { margin: 0; font-size: 13px; color: var(--muted); }
+tr.neg td:last-child { color: var(--err); }
+@media (prefers-reduced-motion: reduce) { details.sec > summary::before { transition: none; } }

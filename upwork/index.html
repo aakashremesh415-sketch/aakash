@@ -59,40 +59,48 @@
     <p class="notice" id="notice" hidden></p>
 
     <div id="fl">
+    <p class="sectools"><button class="link" type="button" id="expand-all">Expand all</button> · <button class="link" type="button" id="collapse-all">Collapse all</button></p>
 
-    <section aria-labelledby="h-connects">
-      <h2 id="h-connects">Connects</h2>
+    <details class="sec" open data-sec="h-connects"><summary><h2 id="h-connects">Connects</h2></summary>
       <div class="grid" id="connects-cards"></div>
-    </section>
+    </details>
 
-    <section aria-labelledby="h-money">
-      <h2 id="h-money">Money</h2>
+    <details class="sec" open data-sec="h-bal"><summary><h2 id="h-bal">Connects balance movement</h2></summary>
+      <p class="muted small" id="bal-note"></p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Connects balance movement"><table id="bal-table"><thead><tr><th>Movement</th><th class="n">Connects</th></tr></thead><tbody></tbody></table></div>
+    </details>
+
+    <details class="sec" open data-sec="h-money"><summary><h2 id="h-money">Money</h2></summary>
       <div class="grid" id="money-cards"></div>
-    </section>
+    </details>
 
-    <section aria-labelledby="h-daily">
-      <h2 id="h-daily">Connects spent and received back, by day</h2>
+    <details class="sec" open data-sec="h-daily"><summary><h2 id="h-daily">Connects spent and received back, by day</h2></summary>
       <div class="legend"><span><i class="sw sw0"></i>Spent</span><span><i class="sw sw1"></i>Received back (refunds)</span></div>
       <div class="chart" id="chart"></div>
-    </section>
+    </details>
 
     <div class="cols">
-      <section aria-labelledby="h-where">
-        <h2 id="h-where">Where the Connects went</h2>
+      <details class="sec" open data-sec="h-where"><summary><h2 id="h-where">Where the Connects went</h2></summary>
         <div class="scroll" tabindex="0" role="region" aria-label="Connects by type"><table id="cat-table"><thead><tr><th>Type</th><th class="n">Entries</th><th class="n">Connects</th></tr></thead><tbody></tbody></table></div>
-      </section>
-      <section aria-labelledby="h-pipe">
-        <h2 id="h-pipe">Proposals and profile</h2>
+      </details>
+      <details class="sec" open data-sec="h-pipe"><summary><h2 id="h-pipe">Proposals and profile</h2></summary>
         <div class="grid grid--tight" id="pipe-cards"></div>
-      </section>
+      </details>
     </div>
 
-    <section aria-labelledby="h-earn">
-      <h2 id="h-earn">Earnings by month</h2>
+    <details class="sec" open data-sec="h-earn"><summary><h2 id="h-earn">Earnings by month</h2></summary>
       <div class="scroll" id="earn-acct-wrap" tabindex="0" role="region" aria-label="Net earned by account and month"><table id="earn-table"><thead><tr></tr></thead><tbody></tbody></table></div>
       <h3 id="h-fees" class="sub-h">Gross earnings, Upwork fee and net earned</h3>
       <div class="scroll" tabindex="0" role="region" aria-label="Gross earnings, Upwork fee, net earned and Connects bought by month"><table id="fees-table"><thead><tr></tr></thead><tbody></tbody></table></div>
-    </section>
+    </details>
+
+    <details class="sec" open data-sec="h-clients"><summary><h2 id="h-clients">Earnings by client</h2></summary>
+      <h3 class="sub-h" id="h-client-period">Selected period</h3>
+      <div class="scroll" tabindex="0" role="region" aria-label="Earnings by client for the selected period"><table id="client-table"><thead><tr></tr></thead><tbody></tbody></table></div>
+      <h3 class="sub-h">Net earned by client and month</h3>
+      <div class="scroll" tabindex="0" role="region" aria-label="Net earned by client and month"><table id="client-month-table"><thead><tr></tr></thead><tbody></tbody></table></div>
+    </details>
+
 
     </div>
 

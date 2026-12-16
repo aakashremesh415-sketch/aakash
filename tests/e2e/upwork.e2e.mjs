@@ -229,6 +229,43 @@ test("account filter: All plus each account, earnings by month per account, no a
   await ctx.close();
 });
 
+test("report: balance movement counts every Connects line, clients are broken out, sections collapse", { skip: !REAL }, async () => {
+  const { ctx, page, problems } = await open();
+  await page.fill("#code", fresh(aakash));
+  await page.click("#unlock");
+  await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, " ").trim();
+
+  // December: 131 at the start + 200 bought + 34 free + 44 refunded - 243 applications - 26 boosts - 31 badge = 109 (Upwork's balance)
+  const bal = await text("#bal-table");
+  assert.match(bal, /Opening balance 131/);
+  assert.match(bal, /Purchased \+200 Free bonus and interview rewards \+34 Refunded \+44 Applications −243 Boost deposits and charges −26 Availability badge −31 Other 0/);
+  assert.match(bal, /Net movement −22 Closing balance \(matches Upwork\) 109/i);
+  assert.match(await text("#bal-note"), /a top-up is a purchase, never a refund/);
+  assert.match(await text("#money-cards"), /Connects used, net of refunds 256/i);
+
+  await page.selectOption("#f-period", "since");
+  const clients = await text("#client-table tbody");
+  assert.match(clients, /Jason Berger Aakash Remesh \$2,280\.00 −\$342\.03 \$1,935\.67 67\.1%/);
+  assert.match(clients, /Kevin Coons Aakash Remesh \$1,056\.00 −\$158\.40 \$896\.53 31\.1%/);
+  assert.match(clients, /Total \$3,396\.00 −\$509\.43 \$2,883\.14 100%/);
+  const byMonth = await text("#client-month-table");
+  assert.match(byMonth, /Month Jason Berger Kevin Coons Thomas O'Connell Total, net/i);
+  assert.match(byMonth, /July 2026 \$1,103\.68 \$289\.51 — \$1,393\.19/);
+
+  // collapse and expand
+  assert.equal(await page.locator("details.sec[open]").count(), 8);
+  await page.click("#collapse-all");
+  assert.equal(await page.locator("details.sec[open]").count(), 0);
+  assert.equal(await page.isVisible("#bal-table"), false);
+  await page.click("#h-bal");
+  assert.equal(await page.isVisible("#bal-table"), true);
+  await page.click("#expand-all");
+  assert.equal(await page.locator("details.sec[open]").count(), 8);
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+
 test("passkey: added with the emailed code, then signs in after sign out", async () => {
   site.mem._map.delete("upwork/pending.json");
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
