@@ -104,3 +104,8 @@ a { color: var(--accent); }
 .lock__box select, .lock__box input[type=text] { font: inherit; padding: 11px 12px; border: 1px solid var(--field); border-radius: 10px; background: var(--bg); color: var(--ink); }
 
 tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+
+.sub-h { margin: 22px 0 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.sub-h[hidden] { display: none; }
+tr.total.sub td { font-weight: 500; border-top: 1px solid var(--line); color: var(--muted); }
+.synced { color: var(--accent); }

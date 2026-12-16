@@ -32,6 +32,7 @@ function periods() {
     { id: "oct", label: "October 2026 (Connects from 28 Oct)", start: "2026-10-01", end: "2026-10-31" },
     { id: "l7", label: "Last 7 days", start: addDays(end, -6), end },
     { id: "l30", label: "Last 30 days", start: addDays(end, -29), end },
+    { id: "since", label: `Since ${prettyDay(DATA.history_from || DATA.connects_from)} (earnings, fees, purchases)`, start: DATA.history_from || DATA.connects_from, end },
     { id: "all", label: `All Connects history (${prettyDay(DATA.connects_from)} to ${prettyDay(end)})`, start: DATA.connects_from, end },
     { id: "custom", label: "Custom range…", start: null, end: null },
   ];
@@ -86,6 +87,9 @@ function compute(accts, r) {
   const spent = -sum(L.filter((x) => x.amount < 0));
   const refunded = sum(by("Refund"));
   const bought = sum(by("Purchase"));
+  const buys = live.flatMap((a) => a.purchases || []).filter((x) => x.day >= r.start && x.day <= r.end);
+  const purchasedConnects = buys.reduce((n, x) => n + x.connects, 0);
+  const purchasedUsd = buys.reduce((n, x) => n + x.usd, 0);
   const bonus = sum(by("Free bonus")) + sum(by("Interview reward"));
   const apps = by("Application");
   const props = live.flatMap((a) => a.proposals).filter((p) => p.day >= r.start && p.day <= r.end);
@@ -102,7 +106,7 @@ function compute(accts, r) {
   L.forEach((x) => { const c = (cats[x.category] = cats[x.category] || { category: x.category, entries: 0, connects: 0 }); c.entries++; c.connects += Number(x.amount); });
   const costUsd = (spent - refunded) * DATA.connect_usd;
   return {
-    nodata: live.length === 0, L, spent, refunded, bought, bonus, added: bought + bonus, net: bought + bonus + refunded - spent,
+    nodata: live.length === 0, purchasedConnects, purchasedUsd, L, spent, refunded, bought, bonus, added: bought + bonus, net: bought + bonus + refunded - spent,
     appCount: apps.length, avgApp: apps.length ? -sum(apps) / apps.length : 0,
     badge: -sum(by("Availability badge")), deposits: -sum(by("Boost deposit")) - sum(by("Boost charge")),
     sent: props.length, viewed: props.filter((p) => p.viewed).length, boosted: boosted.length, boostedViewed: boosted.filter((p) => p.viewed).length,
@@ -110,36 +114,67 @@ function compute(accts, r) {
   };
 }
 
-// Earnings by month: one account shows billed / fee / net; several show net per account and a total.
-function renderEarnings(accts) {
-  const head = $("#earn-table thead tr");
+// Earnings by month. A table of net earned per account (only when several accounts are shown), then the
+// gross / fee / net table with Connects bought, each with a subtotal under it.
+function renderEarnings(accts, r) {
+  const live = syncedOf(accts);
   const byKey = new Map();
-  accts.forEach((a) => a.earnings.forEach((e) => { if (!byKey.has(e.key)) byKey.set(e.key, { key: e.key, label: e.label, from: e.from }); }));
+  live.forEach((a) => a.earnings.forEach((e) => { if (!byKey.has(e.key)) byKey.set(e.key, { key: e.key, label: e.label, from: e.from, to: e.to }); }));
   const months = [...byKey.values()].sort((x, y) => x.from.localeCompare(y.from));
+  const pick = (key, f) => live.reduce((sum, a) => { const e = a.earnings.find((x) => x.key === key); return sum + (e ? Number(e[f]) : 0); }, 0);
   const th = (t, cls) => el("th", cls || "", t);
+  const multi = accts.length > 1;
+
+  $("#earn-acct-wrap").hidden = !multi;
+  $("#h-fees").hidden = !multi;
+  if (multi) {
+    $("#earn-table thead tr").replaceChildren(th("Month"), ...accts.map((a) => th(a.name, "n")), th("Total, net", "n"));
+    const rows = months.map((mo) => {
+      let total = 0;
+      const cells = accts.map((a) => {
+        if (!a.synced) return ["—", "n"];
+        const e = a.earnings.find((x) => x.key === mo.key);
+        const v = e ? e.earned : 0; total += v;
+        return [usd(v), "n"];
+      });
+      return rowOf([[mo.label], ...cells, [usd(total), "n"]]);
+    });
+    const per = accts.map((a) => (a.synced ? usd(a.earnings.reduce((s, e) => s + e.earned, 0)) : "—"));
+    const grand = live.reduce((s, a) => s + a.earnings.reduce((t, e) => t + e.earned, 0), 0);
+    const foot = rowOf([["Subtotal, net earned"], ...per.map((t) => [t, "n"]), [usd(grand), "n"]]);
+    foot.className = "total";
+    fill("#earn-table tbody", [...rows, foot]);
+  }
+
+  $("#fees-table thead tr").replaceChildren(th("Month"), th("Gross earnings", "n"), th("Upwork fee", "n"), th("Net earned", "n"), th("Connects bought", "n"), th("Connects cost", "n"));
+  if (!live.length) { fill("#fees-table tbody", [rowOf([["Not synced yet"], ["—", "n"], ["—", "n"], ["—", "n"], ["—", "n"], ["—", "n"]])]); return; }
+  const sum = (list, f) => list.reduce((n, mo) => n + pick(mo.key, f), 0);
+  const line = (label, list, cls) => {
+    const tr = rowOf([[label], [usd(sum(list, "billed")), "n"], [usd(-sum(list, "fee")), "n"], [usd(sum(list, "earned")), "n"], [int(sum(list, "connects_bought")), "n"], [usd(sum(list, "connects_cost")), "n"]]);
+    if (cls) tr.className = cls;
+    return tr;
+  };
+  const rows = months.map((mo) => line(mo.label, [mo]));
+  const inRange = months.filter((mo) => mo.from >= r.start && mo.to <= r.end);
+  const tail = [line("Subtotal, all months shown", months, "total")];
+  if (inRange.length && inRange.length < months.length) tail.push(line(`Subtotal, selected period (${inRange.length} month${inRange.length > 1 ? "s" : ""})`, inRange, "total sub"));
+  fill("#fees-table tbody", [...rows, ...tail]);
+}
+
+// ---------- last synced ----------
+const stamp = (iso) => `${prettyDay(iso.slice(0, 10))}, ${iso.slice(11, 16)} UTC`;
+const agoText = (iso) => {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 2 ? "just now" : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
+function renderSynced(accts) {
+  const when = (a) => (a.synced ? "" : "balances only, ") + `${stamp(a.synced_at)} (${agoText(a.synced_at)})`;
   if (accts.length === 1) {
-    head.replaceChildren(th("Month"), th("Billed", "n"), th("Upwork fee", "n"), th("Earned, net", "n"));
     const a = accts[0];
-    if (!a.synced) { fill("#earn-table tbody", [rowOf([["Not synced yet"], ["—", "n"], ["—", "n"], ["—", "n"]])]); return; }
-    fill("#earn-table tbody", a.earnings.map((e) => rowOf([[e.label], [usd(e.billed), "n"], [usd(-e.fee), "n"], [usd(e.earned), "n"]])));
+    $("#synced").textContent = a.synced_at ? `Last synced: ${when(a)}` : "Never synced";
     return;
   }
-  head.replaceChildren(th("Month"), ...accts.map((a) => th(a.name, "n")), th("Total, net", "n"));
-  const rows = months.map((mo) => {
-    let total = 0;
-    const cells = accts.map((a) => {
-      if (!a.synced) return ["—", "n"];
-      const e = a.earnings.find((x) => x.key === mo.key);
-      const v = e ? e.earned : 0; total += v;
-      return [usd(v), "n"];
-    });
-    return rowOf([[mo.label], ...cells, [usd(total), "n"]]);
-  });
-  const totals = accts.map((a) => (a.synced ? usd(a.earnings.reduce((s, e) => s + e.earned, 0)) : "—"));
-  const grand = syncedOf(accts).reduce((s, a) => s + a.earnings.reduce((t, e) => t + e.earned, 0), 0);
-  const foot = rowOf([["All months"], ...totals.map((t) => [t, "n"]), [usd(grand), "n"]]);
-  foot.className = "total";
-  fill("#earn-table tbody", [...rows, foot]);
+  $("#synced").textContent = "Last synced · " + accts.map((a) => `${a.name}: ${a.synced_at ? when(a) : "never"}`).join(" · ");
 }
 
 // ---------- render ----------
@@ -153,6 +188,7 @@ function render() {
   const dash = (v, f) => (m.nodata ? "—" : f(v));
 
   $("#meta").textContent = `${label} · ${prettyDay(r.start)} to ${prettyDay(r.end)} · times in UTC`;
+  renderSynced(accts);
 
   const notes = [];
   const waiting = accts.filter((a) => !a.synced);
@@ -181,6 +217,7 @@ function render() {
   fill("#money-cards", [
     card("Earned, net of fees", m.earnings ? usd(m.earnings.earned) : "—", m.earnings ? `${usd(m.earnings.billed)} billed, ${usd(m.earnings.fee)} Upwork fee. Invoiced work only` : (m.nodata ? "Not synced yet" : "No complete month in range")),
     card("Connects cost after refunds", dash(m.costUsd, usd), `Valued at ${usd(DATA.connect_usd)} per Connect, Upwork's list price`),
+    card("Connects purchased", m.nodata ? "—" : usd(m.purchasedUsd), m.nodata ? "Not synced yet" : `${int(m.purchasedConnects)} Connects bought in range, at the price on Upwork's invoices`),
     card("Pending release", pend.value == null ? "—" : usd(pend.value), pendG.value == null ? "Not synced yet" : `${usd(pendG.value)} gross. Current, not filtered`),
     card("Available to withdraw", avail.value == null ? "—" : usd(avail.value), [asOf ? `Read ${prettyDay(asOf.slice(0, 10))}` : "Not synced yet", partial(avail)].filter(Boolean).join(". ")),
   ]);
@@ -199,7 +236,7 @@ function render() {
     card("Active contracts", contracts.value == null ? "—" : String(contracts.value), contracts.value == null ? "Not synced yet" : `Invitations ${inv.value ?? "—"} · Offers ${off.value ?? "—"}. Current`),
   ]);
 
-  renderEarnings(accts);
+  renderEarnings(accts, r);
 
   $("#notes-text").textContent =
     "Connects come from the Upwork Connects ledger. Spent is every negative entry. Received back is refunds only; free bonus and interview rewards are counted with the Connects you bought. " +
@@ -281,7 +318,7 @@ function renderDevices(devices) {
 function setup() {
   fill("#f-account", [["all", "All accounts"], ...DATA.accounts.map((a) => [a.id, a.name])].map(([v, t]) => { const o = el("option", "", t); o.value = v; return o; }));
   fill("#f-period", periods().map((p) => { const o = el("option", "", p.label); o.value = p.id; return o; }));
-  $("#f-from").min = $("#f-to").min = DATA.connects_from;
+  $("#f-from").min = $("#f-to").min = DATA.history_from || DATA.connects_from;
   $("#f-from").max = $("#f-to").max = DATA.connects_to;
   $("#f-from").value = DATA.connects_from; $("#f-to").value = DATA.connects_to;
   ["#f-account", "#f-period"].forEach((s) => $(s).addEventListener("change", render));

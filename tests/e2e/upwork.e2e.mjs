@@ -189,21 +189,39 @@ test("account filter: All plus each account, earnings by month per account, no a
   const head = await text("#earn-table thead");
   assert.match(head, /Month Aakash Remesh Shreeya Sanskar Juhi Total, net/i);
   assert.match(await text("#earn-table tbody"), /October 2026 \$675\.07 — — — \$675\.07/);
-  assert.match(await text("#earn-table tbody"), /All months \$2,883\.14/);
+  assert.match(await text("#earn-table tbody"), /April 2026 \$0\.00 — — — \$0\.00/);
+  assert.match(await text("#earn-table tbody"), /Subtotal, net earned \$2,883\.14 — — — \$2,883\.14/);
+  assert.match(await text("#fees-table thead"), /Month Gross earnings Upwork fee Net earned Connects bought Connects cost/i);
+  assert.match(await text("#fees-table tbody"), /November 2026 \$75\.00 −\$11\.25 \$63\.67 600 \$90\.00/);
+  assert.match(await text("#fees-table tbody"), /Subtotal, all months shown \$3,396\.00 −\$509\.43 \$2,883\.14 2,970 \$445\.50/);
+  assert.match(await text("#fees-table tbody"), /Subtotal, selected period \(1 month\) \$10\.00 −\$1\.50 \$8\.49 200 \$30\.00/);
+  assert.match(await text("#money-cards"), /Connects purchased \$30\.00 200 Connects bought/i);
+  const synced = await text("#synced");
+  assert.match(synced, /Last synced · Aakash Remesh: .* UTC \(.*\) · Shreeya: balances only, .* UTC .* · Sanskar: never · Juhi: never/);
 
   await page.selectOption("#f-account", "aakash");
-  assert.match(await text("#earn-table thead"), /Month Billed Upwork fee Earned, net/i);
-  assert.match(await text("#earn-table tbody"), /November 2026 \$75\.00 −\$11\.25 \$63\.67/);
+  assert.equal(await page.isHidden("#earn-acct-wrap"), true, "per-account table is only for several accounts");
+  assert.match(await text("#fees-table thead"), /Month Gross earnings Upwork fee Net earned Connects bought Connects cost/i);
+  assert.match(await text("#fees-table tbody"), /July 2026 \$1,641\.00 −\$246\.17 \$1,393\.19 0 \$0\.00/);
+  assert.match(await text("#fees-table tbody"), /Subtotal, all months shown \$3,396\.00 −\$509\.43 \$2,883\.14 2,970 \$445\.50/);
+  assert.match(await text("#synced"), /^Last synced: .* UTC \(.*\)$/);
+
+  await page.selectOption("#f-period", "since");
+  assert.match(await text("#money-cards"), /Connects purchased \$445\.50 2,970 Connects bought/i);
+  assert.match(await text("#money-cards"), /Earned, net of fees \$2,883\.14/i);
+  await page.selectOption("#f-period", "dec");
 
   await page.selectOption("#f-account", "shreeya");
   assert.match(await text("#connects-cards"), /Connects balance 311/i);
   assert.match(await text("#connects-cards"), /Spent —/i);
   assert.match(await text("#money-cards"), /Available to withdraw \$255\.85/i);
   assert.match(await text("#takeaway"), /Shreeya has no synced data yet/i);
-  assert.match(await text("#earn-table tbody"), /Not synced yet/);
+  assert.match(await text("#fees-table tbody"), /Not synced yet/);
+  assert.match(await text("#synced"), /^Last synced: balances only, .* UTC/);
 
   await page.selectOption("#f-account", "juhi");
   assert.match(await text("#connects-cards"), /Connects balance —/i);
+  assert.equal(await text("#synced"), "Never synced");
   assert.deepEqual(problems, []);
   await ctx.close();
 });
