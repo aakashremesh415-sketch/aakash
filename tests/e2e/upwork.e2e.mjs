@@ -154,7 +154,7 @@ test("dashboard filters change the numbers", { skip: !REAL }, async () => {
   await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
   const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, " ").trim();
   assert.match(await text("#connects-cards"), /Spent 300/i);
-  assert.match(await text("#takeaway"), /300 Connects on 16 applications, got 44 back/i);
+  assert.match(await text("#takeaway"), /300 Connects spent on 16 applications, 44 back in refunds/i);
   assert.match(await text("#money-cards"), /\$8\.49/i);
   await page.selectOption("#f-period", "nov");
   assert.match(await text("#connects-cards"), /Spent 727/i);
@@ -166,6 +166,44 @@ test("dashboard filters change the numbers", { skip: !REAL }, async () => {
   await page.fill("#f-to", "2026-12-12");
   await page.dispatchEvent("#f-to", "change");
   assert.match(await text("#notice"), /no complete month/i);
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+
+test("account filter: All plus each account, earnings by month per account, no applications table", { skip: !REAL }, async () => {
+  const { ctx, page, problems } = await open();
+  await page.fill("#code", fresh(aakash));
+  await page.click("#unlock");
+  await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, " ").trim();
+  const options = await page.$$eval("#f-account option", (o) => o.map((x) => x.textContent));
+  assert.deepEqual(options, ["All accounts", "Aakash Remesh", "Shreeya", "Sanskar", "Juhi"]);
+  assert.equal(await page.inputValue("#f-account"), "all");
+  assert.equal(await page.locator("#apps-table").count(), 0, "applications table is gone");
+
+  // All accounts: only Aakash has synced data, so totals match his; balances add what is known.
+  assert.match(await text("#connects-cards"), /Spent 300/i);
+  assert.match(await text("#connects-cards"), /Connects balance 420/i);
+  assert.match(await text("#connects-cards"), /known for 2 of 4 accounts/i);
+  assert.match(await text("#notice"), /No synced Connects or earnings yet for Shreeya, Sanskar, Juhi/);
+  const head = await text("#earn-table thead");
+  assert.match(head, /Month Aakash Remesh Shreeya Sanskar Juhi Total, net/i);
+  assert.match(await text("#earn-table tbody"), /October 2026 \$675\.07 — — — \$675\.07/);
+  assert.match(await text("#earn-table tbody"), /All months \$2,883\.14/);
+
+  await page.selectOption("#f-account", "aakash");
+  assert.match(await text("#earn-table thead"), /Month Billed Upwork fee Earned, net/i);
+  assert.match(await text("#earn-table tbody"), /November 2026 \$75\.00 −\$11\.25 \$63\.67/);
+
+  await page.selectOption("#f-account", "shreeya");
+  assert.match(await text("#connects-cards"), /Connects balance 311/i);
+  assert.match(await text("#connects-cards"), /Spent —/i);
+  assert.match(await text("#money-cards"), /Available to withdraw \$255\.85/i);
+  assert.match(await text("#takeaway"), /Shreeya has no synced data yet/i);
+  assert.match(await text("#earn-table tbody"), /Not synced yet/);
+
+  await page.selectOption("#f-account", "juhi");
+  assert.match(await text("#connects-cards"), /Connects balance —/i);
   assert.deepEqual(problems, []);
   await ctx.close();
 });

@@ -102,3 +102,5 @@ a { color: var(--accent); }
 .qr svg { display: block; width: 220px; height: 220px; max-width: 100%; }
 .secret { font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; background: var(--bg); border: 1px dashed var(--line); padding: 8px 10px; border-radius: 8px; }
 .lock__box select, .lock__box input[type=text] { font: inherit; padding: 11px 12px; border: 1px solid var(--field); border-radius: 10px; background: var(--bg); color: var(--ink); }
+
+tr.total td { font-weight: 600; border-top: 2px solid var(--line); }

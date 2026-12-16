@@ -61,9 +61,26 @@ const rowOf = (cells) => {
   return tr;
 };
 
+// ---------- accounts ----------
+const ALL = "all";
+const selected = () => {
+  const id = $("#f-account").value;
+  return id === ALL ? DATA.accounts : DATA.accounts.filter((a) => a.id === id);
+};
+const syncedOf = (accts) => accts.filter((a) => a.synced);
+const names = (accts) => accts.map((a) => a.name).join(", ");
+
+// Current balances: sums the accounts that have a value; null when none do.
+function snapField(accts, key) {
+  const known = accts.map((a) => a.snapshot && a.snapshot[key]).filter((v) => v != null);
+  return { value: known.length ? known.reduce((s, v) => s + Number(v), 0) : null, known: known.length, of: accts.length };
+}
+const partial = (f) => (f.value != null && f.known < f.of ? `Known for ${f.known} of ${f.of} accounts` : "");
+
 // ---------- computation ----------
-function compute(acct, r) {
-  const L = acct.ledger.filter((x) => x.day >= r.start && x.day <= r.end);
+function compute(accts, r) {
+  const live = syncedOf(accts);
+  const L = live.flatMap((a) => a.ledger).filter((x) => x.day >= r.start && x.day <= r.end);
   const sum = (rows) => rows.reduce((s, x) => s + Number(x.amount), 0);
   const by = (c) => L.filter((x) => x.category === c);
   const spent = -sum(L.filter((x) => x.amount < 0));
@@ -71,89 +88,125 @@ function compute(acct, r) {
   const bought = sum(by("Purchase"));
   const bonus = sum(by("Free bonus")) + sum(by("Interview reward"));
   const apps = by("Application");
-  const props = acct.proposals.filter((p) => p.day >= r.start && p.day <= r.end);
+  const props = live.flatMap((a) => a.proposals).filter((p) => p.day >= r.start && p.day <= r.end);
   const boosted = props.filter((p) => p.boosted);
-  const months = acct.earnings.filter((e) => e.from >= r.start && e.to <= r.end);
+  const months = live.flatMap((a) => a.earnings).filter((e) => e.from >= r.start && e.to <= r.end);
+  const monthKeys = new Set(months.map((e) => e.key));
   const earnings = months.length ? {
     earned: months.reduce((s, e) => s + e.earned, 0),
     billed: months.reduce((s, e) => s + e.billed, 0),
     fee: months.reduce((s, e) => s + e.fee, 0),
-    months: months.length,
+    months: monthKeys.size,
   } : null;
   const cats = {};
   L.forEach((x) => { const c = (cats[x.category] = cats[x.category] || { category: x.category, entries: 0, connects: 0 }); c.entries++; c.connects += Number(x.amount); });
   const costUsd = (spent - refunded) * DATA.connect_usd;
   return {
-    L, spent, refunded, bought, bonus, added: bought + bonus, net: bought + bonus + refunded - spent,
-    apps, appCount: apps.length, avgApp: apps.length ? -sum(apps) / apps.length : 0,
+    nodata: live.length === 0, L, spent, refunded, bought, bonus, added: bought + bonus, net: bought + bonus + refunded - spent,
+    appCount: apps.length, avgApp: apps.length ? -sum(apps) / apps.length : 0,
     badge: -sum(by("Availability badge")), deposits: -sum(by("Boost deposit")) - sum(by("Boost charge")),
     sent: props.length, viewed: props.filter((p) => p.viewed).length, boosted: boosted.length, boostedViewed: boosted.filter((p) => p.viewed).length,
     earnings, costUsd, cats: Object.values(cats).sort((a, b) => a.connects - b.connects),
   };
 }
 
+// Earnings by month: one account shows billed / fee / net; several show net per account and a total.
+function renderEarnings(accts) {
+  const head = $("#earn-table thead tr");
+  const byKey = new Map();
+  accts.forEach((a) => a.earnings.forEach((e) => { if (!byKey.has(e.key)) byKey.set(e.key, { key: e.key, label: e.label, from: e.from }); }));
+  const months = [...byKey.values()].sort((x, y) => x.from.localeCompare(y.from));
+  const th = (t, cls) => el("th", cls || "", t);
+  if (accts.length === 1) {
+    head.replaceChildren(th("Month"), th("Billed", "n"), th("Upwork fee", "n"), th("Earned, net", "n"));
+    const a = accts[0];
+    if (!a.synced) { fill("#earn-table tbody", [rowOf([["Not synced yet"], ["—", "n"], ["—", "n"], ["—", "n"]])]); return; }
+    fill("#earn-table tbody", a.earnings.map((e) => rowOf([[e.label], [usd(e.billed), "n"], [usd(-e.fee), "n"], [usd(e.earned), "n"]])));
+    return;
+  }
+  head.replaceChildren(th("Month"), ...accts.map((a) => th(a.name, "n")), th("Total, net", "n"));
+  const rows = months.map((mo) => {
+    let total = 0;
+    const cells = accts.map((a) => {
+      if (!a.synced) return ["—", "n"];
+      const e = a.earnings.find((x) => x.key === mo.key);
+      const v = e ? e.earned : 0; total += v;
+      return [usd(v), "n"];
+    });
+    return rowOf([[mo.label], ...cells, [usd(total), "n"]]);
+  });
+  const totals = accts.map((a) => (a.synced ? usd(a.earnings.reduce((s, e) => s + e.earned, 0)) : "—"));
+  const grand = syncedOf(accts).reduce((s, a) => s + a.earnings.reduce((t, e) => t + e.earned, 0), 0);
+  const foot = rowOf([["All months"], ...totals.map((t) => [t, "n"]), [usd(grand), "n"]]);
+  foot.className = "total";
+  fill("#earn-table tbody", [...rows, foot]);
+}
+
 // ---------- render ----------
 function render() {
-  const acct = DATA.accounts.find((a) => a.id === $("#f-account").value) || DATA.accounts[0];
+  const accts = selected();
+  const label = $("#f-account").value === ALL ? "All accounts" : accts[0].name;
   const r = currentRange();
   $("#custom-from").hidden = $("#custom-to").hidden = r.id !== "custom";
-  const m = compute(acct, r);
-  const snap = acct.snapshot;
+  const m = compute(accts, r);
   const days = daysBetween(r.start, r.end) + 1;
+  const dash = (v, f) => (m.nodata ? "—" : f(v));
 
-  $("#meta").textContent = `${acct.name}, ${acct.role.toLowerCase()} account · ${prettyDay(r.start)} to ${prettyDay(r.end)} · times in UTC`;
+  $("#meta").textContent = `${label} · ${prettyDay(r.start)} to ${prettyDay(r.end)} · times in UTC`;
 
   const notes = [];
-  if (r.start < DATA.connects_from) notes.push(`Connects history in this report starts ${prettyDay(DATA.connects_from)}; earlier days are not counted.`);
-  if (!m.earnings) notes.push("Upwork reports earnings by calendar month. This range has no complete month, so earnings show as a dash.");
-  else if (m.earnings.months) notes.push(`Earnings cover ${m.earnings.months} complete calendar month${m.earnings.months > 1 ? "s" : ""} inside this range.`);
+  const waiting = accts.filter((a) => !a.synced);
+  if (waiting.length) notes.push(`No synced Connects or earnings yet for ${names(waiting)}. They appear once Upwork Hub syncs that account.`);
+  if (!m.nodata && r.start < DATA.connects_from) notes.push(`Connects history in this report starts ${prettyDay(DATA.connects_from)}; earlier days are not counted.`);
+  if (!m.nodata && !m.earnings) notes.push("Upwork reports earnings by calendar month. This range has no complete month, so earnings show as a dash.");
+  else if (m.earnings) notes.push(`Earnings cover ${m.earnings.months} complete calendar month${m.earnings.months > 1 ? "s" : ""} inside this range.`);
   const n = $("#notice"); n.hidden = !notes.length; n.textContent = notes.join(" ");
 
-  $("#takeaway").textContent = m.L.length || m.sent
-    ? `You spent ${int(m.spent)} Connects on ${m.appCount} application${m.appCount === 1 ? "" : "s"}, got ${int(m.refunded)} back in refunds` +
-      (m.earnings ? `, and earned ${usd(m.earnings.earned)} net from invoiced work.` : ".")
-    : "There is no Connects activity in this range.";
+  $("#takeaway").textContent = m.nodata ? `${label} has no synced data yet. Current balances show below where they are known.`
+    : m.L.length || m.sent
+      ? `${label}: ${int(m.spent)} Connects spent on ${m.appCount} application${m.appCount === 1 ? "" : "s"}, ${int(m.refunded)} back in refunds` +
+        (m.earnings ? `, and ${usd(m.earnings.earned)} earned net from invoiced work.` : ".")
+      : "There is no Connects activity in this range.";
 
+  const bal = snapField(accts, "connects_balance");
   fill("#connects-cards", [
-    card("Spent", int(m.spent), "Applications, boosts and the availability badge"),
-    card("Received back", int(m.refunded), "Refunds for cancelled jobs and ended boost auctions", "pos"),
-    card("Free and bought", int(m.added), `${int(m.bought)} bought, ${int(m.bonus)} free bonus`),
-    card("Net change", signed(m.net), `Balance now: ${int(snap.connects_balance)} Connects`),
+    card("Spent", dash(m.spent, int), "Applications, boosts and the availability badge"),
+    card("Received back", dash(m.refunded, int), "Refunds for cancelled jobs and ended boost auctions", "pos"),
+    card("Free and bought", dash(m.added, int), m.nodata ? "" : `${int(m.bought)} bought, ${int(m.bonus)} free bonus`),
+    card("Connects balance", bal.value == null ? "—" : int(bal.value), [m.nodata ? "" : `Net change in range: ${signed(m.net)}`, partial(bal)].filter(Boolean).join(". ")),
   ]);
 
-  const money = [
-    card("Earned, net of fees", m.earnings ? usd(m.earnings.earned) : "—", m.earnings ? `${usd(m.earnings.billed)} billed, ${usd(m.earnings.fee)} Upwork fee. Invoiced work only` : "No complete month in range"),
-    card("Connects cost after refunds", usd(m.costUsd), `Valued at ${usd(DATA.connect_usd)} per Connect, Upwork's list price`),
-    card("Pending release", usd(snap.pending_net), `${usd(snap.pending_gross)} gross. Current, not filtered`),
-    card("Available to withdraw", usd(snap.available), `Settled balance as of ${prettyDay(snap.as_of.slice(0, 10))}`),
-  ];
-  fill("#money-cards", money);
+  const pend = snapField(accts, "pending_net"), pendG = snapField(accts, "pending_gross"), avail = snapField(accts, "available");
+  const asOf = accts.map((a) => a.snapshot && a.snapshot.as_of).filter(Boolean).sort().at(-1);
+  fill("#money-cards", [
+    card("Earned, net of fees", m.earnings ? usd(m.earnings.earned) : "—", m.earnings ? `${usd(m.earnings.billed)} billed, ${usd(m.earnings.fee)} Upwork fee. Invoiced work only` : (m.nodata ? "Not synced yet" : "No complete month in range")),
+    card("Connects cost after refunds", dash(m.costUsd, usd), `Valued at ${usd(DATA.connect_usd)} per Connect, Upwork's list price`),
+    card("Pending release", pend.value == null ? "—" : usd(pend.value), pendG.value == null ? "Not synced yet" : `${usd(pendG.value)} gross. Current, not filtered`),
+    card("Available to withdraw", avail.value == null ? "—" : usd(avail.value), [asOf ? `Read ${prettyDay(asOf.slice(0, 10))}` : "Not synced yet", partial(avail)].filter(Boolean).join(". ")),
+  ]);
 
   fill("#cat-table tbody", m.cats.length
     ? m.cats.map((c) => rowOf([[c.category], [int(c.entries), "n"], [signed(c.connects), "n"]]))
-    : [rowOf([["No entries in this range"]])]);
+    : [rowOf([[m.nodata ? "Not synced yet" : "No entries in this range"]])]);
 
+  const badge = snapField(accts, "badge_connects_per_week"), contracts = snapField(accts, "active_contracts");
+  const inv = snapField(accts, "open_invitations"), off = snapField(accts, "open_offers");
   fill("#pipe-cards", [
-    card("Viewed by client", `${m.viewed} of ${m.sent}`, "Proposals sent in this range"),
-    card("Boosted proposals", `${m.boostedViewed} of ${m.boosted}`, `viewed. Boost deposits: ${int(m.deposits)}`),
+    card("Viewed by client", m.nodata ? "—" : `${m.viewed} of ${m.sent}`, "Proposals sent in this range"),
+    card("Boosted proposals", m.nodata ? "—" : `${m.boostedViewed} of ${m.boosted}`, m.nodata ? "" : `viewed. Boost deposits: ${int(m.deposits)}`),
     card("Average per application", m.appCount ? m.avgApp.toFixed(1) : "—", "Connects, boost deposit not included"),
-    card("Availability badge", int(m.badge), `Connects in range. ${snap.badge_connects_per_week} per week`),
-    card("Active contracts", String(snap.active_contracts), `Invitations ${snap.open_invitations} · Offers ${snap.open_offers}. Current`),
+    card("Availability badge", dash(m.badge, int), badge.value == null ? "Connects in range" : `Connects in range. ${badge.value} per week`),
+    card("Active contracts", contracts.value == null ? "—" : String(contracts.value), contracts.value == null ? "Not synced yet" : `Invitations ${inv.value ?? "—"} · Offers ${off.value ?? "—"}. Current`),
   ]);
 
-  const appRows = m.apps.map((a) => {
-    const p = acct.proposals.find((x) => x.title === a.job);
-    return [[a.day.slice(5)], [a.job, "job"], [String(-a.amount), "n"], [p ? (p.boosted ? "Yes" : "No") : "—"], [p ? (p.viewed ? "Yes" : "No") : "—"]];
-  });
-  fill("#apps-table tbody", appRows.length ? appRows.map(rowOf) : [rowOf([["No applications in this range"]])]);
-
-  fill("#earn-table tbody", acct.earnings.map((e) => rowOf([[e.label], [usd(e.billed), "n"], [usd(-e.fee), "n"], [usd(e.earned), "n"]])));
+  renderEarnings(accts);
 
   $("#notes-text").textContent =
     "Connects come from the Upwork Connects ledger. Spent is every negative entry. Received back is refunds only; free bonus and interview rewards are counted with the Connects you bought. " +
     `The dollar cost uses ${usd(DATA.connect_usd)} per Connect, Upwork's list price, which is an assumption: the price paid for each Connects purchase was not in the data. ` +
     "Earnings cover invoiced billings only; hours logged and not yet invoiced are missing, and pending money is shown separately as of the last read. " +
-    "Viewed counts use the proposals sent inside the range. Applications without a matching proposal in the list show a dash. " +
+    "Choosing All accounts adds up every account that has synced; accounts that have not synced are left out and named above, and balances show how many accounts they cover. " +
+    "Viewed counts use the proposals sent inside the range. " +
     `Report generated ${prettyDay(DATA.generated.slice(0, 10))}; it is a snapshot and does not update by itself.`;
 
   drawChart(m, r, days);
@@ -226,7 +279,7 @@ function renderDevices(devices) {
 
 // ---------- setup ----------
 function setup() {
-  fill("#f-account", DATA.accounts.map((a) => { const o = el("option", "", `${a.name} (${a.role})`); o.value = a.id; return o; }));
+  fill("#f-account", [["all", "All accounts"], ...DATA.accounts.map((a) => [a.id, a.name])].map(([v, t]) => { const o = el("option", "", t); o.value = v; return o; }));
   fill("#f-period", periods().map((p) => { const o = el("option", "", p.label); o.value = p.id; return o; }));
   $("#f-from").min = $("#f-to").min = DATA.connects_from;
   $("#f-from").max = $("#f-to").max = DATA.connects_to;
