@@ -49,7 +49,35 @@ const nowMs = () => (clock ? clock() : Date.now());
 let dataOverride = null;
 /** Tests inject plain report data. */
 export function useData(d) { dataOverride = d; }
-export const loadData = () => dataOverride || openWith("upwork-data", encryptedData.data);
+const DATA = "upwork/data.json";
+/** The newest report: what Upwork Hub last published (blob store), else the file bundled with the site. */
+export async function loadData() {
+  if (dataOverride) return dataOverride;
+  try {
+    const t = await (await rawStore()).read(DATA);
+    const d = t && openWith("upwork-data", JSON.parse(t).data);
+    if (d && Array.isArray(d.accounts)) return d;
+  } catch { /* fall back to the bundled snapshot */ }
+  return openWith("upwork-data", encryptedData.data);
+}
+/** Stores a report published by Upwork Hub (encrypted with the server secret). */
+export async function saveData(report) {
+  await (await rawStore()).put(DATA, JSON.stringify({ v: 1, at: new Date().toISOString(), data: sealWith("upwork-data", report) }));
+}
+/** True when the request carries the publishing key (set in Vercel as UPWORK_INGEST_KEY, and in Upwork Hub). */
+export function ingestKeyOk(given) {
+  const want = process.env.UPWORK_INGEST_KEY || "";
+  if (want.length < 24 || typeof given !== "string") return false;
+  const a = Buffer.from(createHash("sha256").update(given).digest()), b = Buffer.from(createHash("sha256").update(want).digest());
+  return timingSafeEqual(a, b);
+}
+/** A report must look like one: a few accounts, each with the arrays the page reads. Anything else is refused. */
+export function validReport(d) {
+  if (!d || typeof d !== "object" || !Array.isArray(d.accounts) || d.accounts.length < 1 || d.accounts.length > 12) return false;
+  const arr = (v, max) => Array.isArray(v) && v.length <= max;
+  return typeof d.generated === "string" && d.accounts.every((a) => a && typeof a.id === "string" && typeof a.name === "string" &&
+    arr(a.ledger, 30000) && arr(a.proposals, 5000) && arr(a.earnings, 200) && arr(a.purchases, 2000) && a.snapshot && typeof a.snapshot === "object");
+}
 
 // ---- small json documents in the blob store ----------------------------------------------------
 async function readDoc(path, fallback) {

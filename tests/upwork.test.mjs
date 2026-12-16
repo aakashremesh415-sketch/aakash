@@ -155,3 +155,32 @@ test("secrets never appear in storage in the clear, and cross-site posts are ref
   const r = await POST(new Request("https://www.aakashremesh.com/api/upwork", { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: "{}" }));
   assert.equal(r.status, 403);
 });
+
+// ---- Upwork Hub publishes a fresh report ----
+process.env.UPWORK_INGEST_KEY = "ingest-key-0123456789abcdef0123";
+const report = (name = "Hub Account") => ({
+  generated: "2026-12-17T08:00:00Z",
+  accounts: [{ id: "h1", name, role: "Freelancer", synced: true, synced_at: "2026-12-17T08:00:00Z", ledger: [], proposals: [], earnings: [], purchases: [], snapshot: {} }],
+});
+const publish = (body, key = process.env.UPWORK_INGEST_KEY) => POST(new Request("https://www.aakashremesh.com/api/upwork", {
+  method: "POST", headers: { "content-type": "application/json", "x-ingest-key": key, "x-real-ip": `10.8.0.${++ipn % 250}` }, body: typeof body === "string" ? body : JSON.stringify(body),
+}));
+
+test("Hub can publish a report with the key; the page then serves the newest one", async () => {
+  const a = await enroll("Aakash");
+  A.useData(null); // use the stored report, not the test override
+  try {
+    assert.equal((await publish(report("Published By Hub"))).status, 200);
+    const j = await (await get(a.cookie)).json();
+    assert.equal(j.data.accounts[0].name, "Published By Hub");
+    assert.ok(!mem._map.get("upwork/data.json").includes("Published By Hub"), "stored encrypted");
+  } finally { A.useData({ accounts: [{ id: "x", name: "Test", role: "Freelancer" }] }); }
+});
+
+test("publishing is refused without the right key, for a wrong shape, or when too large", async () => {
+  assert.equal((await publish(report(), "wrong-key-0123456789abcdef01234")).status, 401);
+  assert.equal((await publish({ accounts: "no" })).status, 400);
+  assert.equal((await publish("not json")).status, 400);
+  assert.equal((await publish({ ...report(), pad: "x".repeat(4_100_000) })).status, 413);
+  assert.equal(mem._map.has("upwork/data.json"), false, "nothing stored");
+});

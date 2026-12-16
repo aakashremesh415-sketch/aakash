@@ -17,15 +17,29 @@ export async function GET(req) {
   if (!A.configured()) return json(503, { ok: false, error: "The dashboard is not set up yet." });
   const dev = await A.sessionDevice(req);
   if (!dev) return json(401, { ok: false });
-  const data = A.loadData();
+  const data = await A.loadData();
   if (!data) return json(500, { ok: false, error: "The report data could not be read." });
   return json(200, { ok: true, who: dev, devices: await A.listDevices(), data });
+}
+
+async function ingest(req, ip) {
+  if (limited("upwork-ingest", ip, 20)) return json(429, { ok: false, error: "Too many requests." });
+  if (!A.ingestKeyOk(req.headers.get("x-ingest-key"))) return json(401, { ok: false, error: "Not allowed." });
+  const text = await req.text();
+  if (text.length > 4_000_000) return json(413, { ok: false, error: "Report too large." });
+  let report;
+  try { report = JSON.parse(text); } catch { return json(400, { ok: false, error: "Invalid JSON." }); }
+  if (!A.validReport(report)) return json(400, { ok: false, error: "That does not look like a report." });
+  await A.saveData(report);
+  return json(200, { ok: true, accounts: report.accounts.length, bytes: text.length });
 }
 
 export async function POST(req) {
   if (!sameOrigin(req)) return json(403, { ok: false, error: "Forbidden." });
   if (!A.configured()) return json(503, { ok: false, error: "The dashboard is not set up yet." });
   const ip = clientIp(req);
+  // Upwork Hub publishes a fresh report here every few hours (header key, not a browser session).
+  if (req.headers.get("x-ingest-key") !== null) return ingest(req, ip);
   if (limited("upwork", ip, 30)) return json(429, { ok: false, error: "Too many requests. Try again in a few minutes." });
   const { body, error } = await readJson(req);
   if (error) return error;
