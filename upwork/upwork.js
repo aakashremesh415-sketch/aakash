@@ -162,7 +162,9 @@ function renderEarnings(accts, r) {
 }
 
 // ---------- last synced ----------
-const stamp = (iso) => `${prettyDay(iso.slice(0, 10))}, ${iso.slice(11, 16)} UTC`;
+// "Last synced" is shown in India time (IST), whatever time zone the browser is in.
+const IST = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const stamp = (iso) => `${IST.format(new Date(iso)).replace(",", ",")} IST`;
 const agoText = (iso) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
   return m < 2 ? "just now" : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;

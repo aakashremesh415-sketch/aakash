@@ -197,14 +197,14 @@ test("account filter: All plus each account, earnings by month per account, no a
   assert.match(await text("#fees-table tbody"), /Subtotal, selected period \(1 month\) \$10\.00 −\$1\.50 \$8\.49 200 \$30\.00/);
   assert.match(await text("#money-cards"), /Connects purchased \$30\.00 200 Connects bought/i);
   const synced = await text("#synced");
-  assert.match(synced, /Last synced · Aakash Remesh: .* UTC \(.*\) · Shreeya: balances only, .* UTC .* · Sanskar: never · Juhi: never/);
+  assert.match(synced, /Last synced · Aakash Remesh: \d{1,2} Dec 2026, \d{2}:\d{2} IST \(.*\) · Shreeya: balances only, 16 Dec 2026, 18:11 IST .* · Sanskar: never · Juhi: never/);
 
   await page.selectOption("#f-account", "aakash");
   assert.equal(await page.isHidden("#earn-acct-wrap"), true, "per-account table is only for several accounts");
   assert.match(await text("#fees-table thead"), /Month Gross earnings Upwork fee Net earned Connects bought Connects cost/i);
   assert.match(await text("#fees-table tbody"), /July 2026 \$1,641\.00 −\$246\.17 \$1,393\.19 0 \$0\.00/);
   assert.match(await text("#fees-table tbody"), /Subtotal, all months shown \$3,396\.00 −\$509\.43 \$2,883\.14 2,970 \$445\.50/);
-  assert.match(await text("#synced"), /^Last synced: .* UTC \(.*\)$/);
+  assert.match(await text("#synced"), /^Last synced: \d{1,2} Dec 2026, \d{2}:\d{2} IST \(.*\)$/);
 
   await page.selectOption("#f-period", "since");
   assert.match(await text("#money-cards"), /Connects purchased \$445\.50 2,970 Connects bought/i);
@@ -217,7 +217,7 @@ test("account filter: All plus each account, earnings by month per account, no a
   assert.match(await text("#money-cards"), /Available to withdraw \$255\.85/i);
   assert.match(await text("#takeaway"), /Shreeya has no synced data yet/i);
   assert.match(await text("#fees-table tbody"), /Not synced yet/);
-  assert.match(await text("#synced"), /^Last synced: balances only, .* UTC/);
+  assert.match(await text("#synced"), /^Last synced: balances only, 16 Dec 2026, 18:11 IST/);
 
   await page.selectOption("#f-account", "juhi");
   assert.match(await text("#connects-cards"), /Connects balance —/i);
