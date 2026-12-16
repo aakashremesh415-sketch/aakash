@@ -98,8 +98,12 @@ function compute(acct, r) {
 // ---------- render ----------
 function render() {
   const acct = DATA.accounts.find((a) => a.id === $("#f-account").value) || DATA.accounts[0];
+  const isClient = acct.role === "Client";
+  $("#fl").hidden = isClient; $("#cl").hidden = !isClient;
+  $("#period-field").hidden = isClient;
   const r = currentRange();
-  $("#custom-from").hidden = $("#custom-to").hidden = r.id !== "custom";
+  $("#custom-from").hidden = $("#custom-to").hidden = isClient || r.id !== "custom";
+  if (isClient) { renderClient(acct); return; }
   const m = compute(acct, r);
   const snap = acct.snapshot;
   const days = daysBetween(r.start, r.end) + 1;
@@ -206,6 +210,24 @@ function drawChart(m, r, days) {
     hit.addEventListener("pointerleave", () => { tip.hidden = true; });
   });
   host.replaceChildren(svg, tip);
+}
+
+function renderClient(acct) {
+  const c = acct.client;
+  $("#meta").textContent = `${acct.name}, ${acct.role.toLowerCase()} account · read ${prettyDay(DATA.generated.slice(0, 10))} · times in UTC`;
+  const n = $("#notice"); n.hidden = false;
+  n.textContent = "This is a hiring account. Connects and earnings belong to the freelancer account, so period filters do not apply here.";
+  $("#cl-takeaway").textContent = c.open_jobs || c.active_contracts || c.pending_offers
+    ? `${acct.name} has ${c.open_jobs} open job posts, ${c.active_contracts} active contracts and ${c.pending_offers} pending offers.`
+    : `${acct.name} has no open job posts, active contracts or pending offers.`;
+  fill("#client-cards", [
+    card("Open job posts", String(c.open_jobs), `${c.proposals_received} proposals received`),
+    card("Active contracts", String(c.active_contracts), "Contracts currently running"),
+    card("Pending offers", String(c.pending_offers), "No offers on record"),
+    card("Messages awaiting your reply", String(c.messages_awaiting), c.last_message),
+    card("Plan", c.plan, "Renewal date is not available from Upwork"),
+  ]);
+  $("#notes-text").textContent = "Read from the Upwork client dashboard, contract search and offers list. Spend is not shown: the account has no contracts or offers on record. It is a snapshot and does not update by itself.";
 }
 
 // ---------- setup ----------

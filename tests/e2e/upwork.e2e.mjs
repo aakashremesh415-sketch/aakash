@@ -95,6 +95,21 @@ test("right password unlocks; filters change the numbers", { skip: !PW }, async 
   await ctx.close();
 });
 
+test("the client account is a second user", { skip: !PW }, async () => {
+  const { ctx, page, problems } = await open();
+  await page.fill("#pw", PW);
+  await page.click("#unlock");
+  await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
+  await page.selectOption("#f-account", "veracious");
+  assert.match(await page.innerText("#cl-takeaway"), /Veracious Accounting has no open job posts/i);
+  assert.equal(await page.isHidden("#fl"), true);
+  assert.equal(await page.isHidden("#period-field"), true);
+  await page.selectOption("#f-account", "aakash");
+  assert.equal(await page.isVisible("#fl"), true);
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+
 test("unlocked dashboard: no overflow on a phone, no accessibility violations", { skip: !PW }, async () => {
   for (const scheme of ["light", "dark"]) {
     const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 390, height: 844 }, bypassCSP: true });

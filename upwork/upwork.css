@@ -85,3 +85,7 @@ td.job { min-width: 220px; }
 @media print { .filters, #lock-again { display: none; } }
 
 td:first-child { white-space: nowrap; }
+
+#fl, #cl { display: flex; flex-direction: column; gap: 28px; }
+#fl[hidden], #cl[hidden] { display: none; }
+@media (max-width: 520px) { #fl, #cl { gap: 22px; } }

@@ -39,7 +39,7 @@
         <label for="f-account">User</label>
         <select id="f-account"></select>
       </div>
-      <div class="field">
+      <div class="field" id="period-field">
         <label for="f-period">Period</label>
         <select id="f-period"></select>
       </div>
@@ -54,6 +54,7 @@
     </section>
     <p class="notice" id="notice" hidden></p>
 
+    <div id="fl">
     <p class="lede" id="takeaway"></p>
 
     <section aria-labelledby="h-connects">
@@ -92,6 +93,16 @@
       <h2 id="h-earn">Earnings by month</h2>
       <div class="scroll" tabindex="0" role="region" aria-label="Earnings by month"><table id="earn-table"><thead><tr><th>Month</th><th class="n">Billed</th><th class="n">Upwork fee</th><th class="n">Earned, net</th></tr></thead><tbody></tbody></table></div>
     </section>
+
+    </div>
+
+    <div id="cl" hidden>
+      <p class="lede" id="cl-takeaway"></p>
+      <section aria-labelledby="h-cl">
+        <h2 id="h-cl">Hiring activity</h2>
+        <div class="grid" id="client-cards"></div>
+      </section>
+    </div>
 
     <details class="notes">
       <summary>How these numbers are worked out</summary>
