@@ -1,4 +1,4 @@
-// Access control for /upwork: authenticator-app (TOTP) login, enrollment by an emailed code, and the
+// Access control for /upwork: passkeys (WebAuthn) and authenticator-app (TOTP) login, enrollment by an emailed code, and the
 // report data. Everything is keyed from one server secret (UPWORK_SECRET); nothing works without it.
 //
 // Blob store (private):
@@ -8,6 +8,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { rawStore } from "./store.js";
 import { base32, newSecret, otpauthUri, unbase32, verifyTotp } from "./totp.js";
+import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import encryptedData from "./upwork-data.enc.json" with { type: "json" };
 
 export const COOKIE = "up_session";
@@ -91,7 +92,7 @@ async function dropDoc(path) { await (await rawStore()).remove([path]); }
 
 const readAuth = () => readDoc(AUTH, { v: 1, devices: [] });
 export async function listDevices() {
-  return (await readAuth()).devices.map((d) => ({ id: d.id, name: d.name, addedAt: d.addedAt }));
+  return (await readAuth()).devices.map((d) => ({ id: d.id, name: d.name, addedAt: d.addedAt, type: d.credentialId ? "passkey" : "authenticator" }));
 }
 
 // ---- sessions ----------------------------------------------------------------------------------
@@ -185,7 +186,7 @@ export async function enrollStart(name, now = nowMs()) {
   return { code, name };
 }
 
-/** Checks the emailed code; on success creates the secret and returns it once for the QR. */
+/** Checks the emailed code. On success the person may add a passkey or an authenticator app (within 15 minutes). */
 export async function enrollVerify(code, now = nowMs()) {
   const p = await readDoc(PENDING, null);
   if (!p || p.phase !== "code" || now > p.exp) return { ok: false, expired: true };
@@ -196,6 +197,14 @@ export async function enrollVerify(code, now = nowMs()) {
     if (p.attempts >= 5) await dropDoc(PENDING); else await writeDoc(PENDING, p);
     return { ok: false };
   }
+  await writeDoc(PENDING, { phase: "verified", name: p.name, exp: now + CONFIRM_MINUTES * 60_000, attempts: 0 });
+  return { ok: true, name: p.name };
+}
+
+/** Authenticator app: creates the secret and returns it once for the QR code. */
+export async function enrollTotp(now = nowMs()) {
+  const p = await readDoc(PENDING, null);
+  if (!p || p.phase !== "verified" || now > p.exp) return { ok: false, expired: true };
   const secret = newSecret();
   await writeDoc(PENDING, { phase: "confirm", name: p.name, secret: sealWith("upwork-totp", { s: secret.toString("base64") }), exp: now + CONFIRM_MINUTES * 60_000, attempts: 0 });
   return { ok: true, name: p.name, secret: base32(secret), uri: otpauthUri(secret, p.name) };
@@ -216,6 +225,92 @@ export async function enrollConfirm(code, now = nowMs()) {
   await writeDoc(AUTH, auth);
   await dropDoc(PENDING);
   return { ok: true, device: { id: device.id, name: device.name } };
+}
+
+// ---- passkeys (WebAuthn) ------------------------------------------------------------------------
+// The browser makes the key pair; only the public key is stored here. Sign-in proves possession of the private key
+// with the person's fingerprint / face / device PIN (user verification is required), so there is nothing to type or phish.
+const rp = () => ({
+  id: process.env.UPWORK_RP_ID || "aakashremesh.com",
+  name: "Aakash Remesh",
+  origins: (process.env.UPWORK_ORIGINS || "https://www.aakashremesh.com,https://aakashremesh.com").split(",").map((x) => x.trim()).filter(Boolean),
+});
+const CHALLENGES = "upwork/challenges.json";
+const passkeysOf = (auth) => auth.devices.filter((d) => d.credentialId);
+
+/** After the emailed code: the options the browser needs to create a passkey. */
+export async function passkeyRegisterOptions(now = nowMs()) {
+  const p = await readDoc(PENDING, null);
+  if (!p || (p.phase !== "verified" && p.phase !== "passkey") || now > p.exp) return { ok: false, expired: true };
+  const r = rp(), auth = await readAuth();
+  const options = await generateRegistrationOptions({
+    rpName: r.name, rpID: r.id, userName: p.name, userDisplayName: p.name, attestationType: "none", timeout: 120_000,
+    excludeCredentials: passkeysOf(auth).map((d) => ({ id: d.credentialId, transports: d.transports })),
+    authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+  });
+  await writeDoc(PENDING, { phase: "passkey", name: p.name, challenge: options.challenge, exp: now + CONFIRM_MINUTES * 60_000, attempts: p.attempts || 0 });
+  return { ok: true, name: p.name, options };
+}
+
+/** The browser's answer: verified against the challenge, this site's origin and user verification, then stored. */
+export async function passkeyRegisterFinish(response, now = nowMs()) {
+  const p = await readDoc(PENDING, null);
+  if (!p || p.phase !== "passkey" || now > p.exp) return { ok: false, expired: true };
+  if ((p.attempts || 0) >= 5) { await dropDoc(PENDING); return { ok: false, expired: true }; }
+  const r = rp();
+  let v = null;
+  try { v = await verifyRegistrationResponse({ response, expectedChallenge: p.challenge, expectedOrigin: r.origins, expectedRPID: r.id, requireUserVerification: true }); } catch { v = null; }
+  if (!v || !v.verified) { p.attempts = (p.attempts || 0) + 1; await writeDoc(PENDING, p); return { ok: false }; }
+  const auth = await readAuth();
+  if (auth.devices.length >= MAX_DEVICES) return { ok: false, error: "full" };
+  const c = v.registrationInfo.credential;
+  if (auth.devices.some((d) => d.credentialId === c.id)) return { ok: false, error: "exists" };
+  const device = { id: randomBytes(6).toString("hex"), name: p.name, credentialId: c.id, publicKey: b64u(c.publicKey), counter: c.counter || 0, transports: c.transports || [], addedAt: new Date(now).toISOString() };
+  auth.devices.push(device);
+  await writeDoc(AUTH, auth);
+  await dropDoc(PENDING);
+  return { ok: true, device: { id: device.id, name: device.name } };
+}
+
+/** Sign in: a fresh challenge for the enrolled passkeys (kept 5 minutes, usable once). */
+export async function passkeyLoginOptions(now = nowMs()) {
+  const st = await lockState(now);
+  if (st.locked) return { ok: false, locked: true, retryMin: Math.ceil((st.since + LOCK.windowMin * 60_000 - now) / 60_000) };
+  const auth = await readAuth(), keys = passkeysOf(auth);
+  if (!keys.length) return { ok: false, none: auth.devices.length ? "passkey" : "all" };
+  const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "required", timeout: 120_000, allowCredentials: keys.map((d) => ({ id: d.credentialId, transports: d.transports })) });
+  const doc = await readDoc(CHALLENGES, { list: [] });
+  const list = doc.list.filter((c) => c.exp > now).slice(-19);
+  const id = randomBytes(12).toString("hex");
+  list.push({ id, challenge: options.challenge, exp: now + 5 * 60_000 });
+  await writeDoc(CHALLENGES, { list });
+  return { ok: true, options, challengeId: id };
+}
+
+export async function passkeyLoginFinish(challengeId, response, now = nowMs()) {
+  const st = await lockState(now);
+  if (st.locked) return { ok: false, locked: true, retryMin: Math.ceil((st.since + LOCK.windowMin * 60_000 - now) / 60_000) };
+  const doc = await readDoc(CHALLENGES, { list: [] });
+  const ch = doc.list.find((c) => c.id === challengeId && c.exp > now);
+  await writeDoc(CHALLENGES, { list: doc.list.filter((c) => c.id !== challengeId && c.exp > now) }); // a challenge works once
+  const fail = async () => { await writeDoc(FAILS, { n: st.n + 1, since: st.since || now }); return { ok: false }; };
+  if (!ch) return { ok: false, expired: true };
+  const auth = await readAuth();
+  const d = passkeysOf(auth).find((x) => x.credentialId === (response && response.id));
+  if (!d) return fail();
+  const r = rp();
+  let v = null;
+  try {
+    v = await verifyAuthenticationResponse({
+      response, expectedChallenge: ch.challenge, expectedOrigin: r.origins, expectedRPID: r.id, requireUserVerification: true,
+      credential: { id: d.credentialId, publicKey: new Uint8Array(Buffer.from(d.publicKey, "base64url")), counter: d.counter || 0, transports: d.transports },
+    });
+  } catch { v = null; }
+  if (!v || !v.verified) return fail();
+  d.counter = v.authenticationInfo.newCounter;
+  await writeDoc(AUTH, auth);
+  if (st.n) await dropDoc(FAILS);
+  return { ok: true, device: { id: d.id, name: d.name } };
 }
 
 export async function removeDevice(id) {

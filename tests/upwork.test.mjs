@@ -10,6 +10,7 @@ process.env.BOOKING_SECRET = "test-secret-0123456789abcdef";
 process.env.UPWORK_SECRET = "upwork-test-secret-0123456789abcdef";
 
 const totp = await import("../api/_lib/totp.js");
+const { softAuthenticator } = await import("./helpers/softauth.mjs");
 const store = await import("../api/_lib/store.js");
 const mail = await import("../api/_lib/mail.js");
 const A = await import("../api/_lib/upwork-auth.js");
@@ -33,8 +34,10 @@ const emailedCode = () => /Code: (\d{4}) (\d{4})/.exec(sent.at(-1).text).slice(1
 async function enroll(name = "Aakash") {
   assert.equal((await post({ action: "enroll-start", name })).status, 200);
   const v = await (await post({ action: "enroll-verify", code: emailedCode() })).json();
-  assert.ok(v.ok && v.secret && v.uri.startsWith("otpauth://totp/"));
-  const secret = totp.unbase32(v.secret);
+  assert.ok(v.ok && v.name === name && !v.secret, "the emailed code alone gives no secret");
+  const t = await (await post({ action: "enroll-totp" })).json();
+  assert.ok(t.ok && t.secret && t.uri.startsWith("otpauth://totp/"));
+  const secret = totp.unbase32(t.secret);
   const res = await post({ action: "enroll-confirm", code: totp.hotp(secret, totp.stepOf()) });
   assert.equal(res.status, 200);
   return { secret, cookie: cookieOf(res) };
@@ -88,6 +91,7 @@ test("the emailed code expires and a second request is rate-limited", async () =
 test("the first code from the app must be right to activate", async () => {
   await post({ action: "enroll-start", name: "Aakash" });
   await post({ action: "enroll-verify", code: emailedCode() });
+  await post({ action: "enroll-totp" });
   assert.equal((await post({ action: "enroll-confirm", code: "000000" })).status, 401);
   assert.deepEqual(await A.listDevices(), []);
 });
@@ -99,7 +103,8 @@ test("login works for any enrolled authenticator, once per code, and sets a sess
   await post({ action: "enroll-start", name: "Shreeya" }).then(() => {});
   const p = JSON.parse(mem._map.get("upwork/pending.json")); p.sentAt -= 120_000; mem._map.set("upwork/pending.json", JSON.stringify(p));
   assert.equal((await post({ action: "enroll-start", name: "Shreeya" })).status, 200);
-  const v = await (await post({ action: "enroll-verify", code: emailedCode() })).json();
+  await post({ action: "enroll-verify", code: emailedCode() });
+  const v = await (await post({ action: "enroll-totp" })).json();
   const s2 = totp.unbase32(v.secret);
   // confirming consumed step N; next step is a fresh code
   const step = totp.stepOf() + 1;
@@ -211,4 +216,81 @@ test("at most 6 setup codes a day in total, whatever the IPs", async () => {
   const r = await startFrom("198.51.100.99");
   assert.equal(r.status, 429);
   assert.match((await r.json()).error, /requested today/);
+});
+
+// ---- passkeys ----
+const ORIGIN = "https://www.aakashremesh.com", RPID = "aakashremesh.com";
+async function addPasskey(dev, name = "Aakash") {
+  await post({ action: "enroll-start", name });
+  assert.equal((await post({ action: "enroll-verify", code: emailedCode() })).status, 200);
+  const o = await (await post({ action: "enroll-passkey-options" })).json();
+  assert.ok(o.ok && o.options.challenge && o.options.rp.id === RPID && o.options.authenticatorSelection.userVerification === "required");
+  const res = await post({ action: "enroll-passkey-finish", response: dev.register(o.options) });
+  return { res, cookie: cookieOf(res) };
+}
+const signIn = async (dev, o) => {
+  const opt = await (await post({ action: "login-passkey-options" })).json();
+  if (!opt.ok) return { opt };
+  const res = await post({ action: "login-passkey-finish", challengeId: opt.challengeId, response: dev.authenticate(opt.options, o) });
+  return { opt, res };
+};
+
+test("passkey: the emailed code lets a passkey be added, and it signs in", async () => {
+  const dev = softAuthenticator(RPID, ORIGIN);
+  const a = await addPasskey(dev);
+  assert.equal(a.res.status, 200);
+  assert.equal((await get(a.cookie)).status, 200);
+  const j = await (await get(a.cookie)).json();
+  assert.deepEqual(j.devices.map((d) => [d.name, d.type]), [["Aakash", "passkey"]]);
+  const r = await signIn(dev);
+  assert.equal(r.res.status, 200);
+  assert.equal((await get(cookieOf(r.res))).status, 200);
+  assert.ok(!mem._map.get("upwork/auth.json").includes("privateKey"));
+});
+
+test("passkey: a stolen response cannot be replayed, and other sites or keys are refused", async () => {
+  const dev = softAuthenticator(RPID, ORIGIN);
+  await addPasskey(dev);
+  const opt = await (await post({ action: "login-passkey-options" })).json();
+  const good = dev.authenticate(opt.options);
+  assert.equal((await post({ action: "login-passkey-finish", challengeId: opt.challengeId, response: good })).status, 200);
+  assert.equal((await post({ action: "login-passkey-finish", challengeId: opt.challengeId, response: good })).status, 410, "a challenge works once");
+  assert.equal((await signIn(dev, "https://evil.example")).res.status, 401, "wrong origin");
+  const stranger = softAuthenticator(RPID, ORIGIN);
+  assert.equal((await signIn(stranger)).res.status, 401, "a passkey that was never added");
+});
+
+test("passkey: the emailed code is required, and a wrong site is refused when adding", async () => {
+  const dev = softAuthenticator(RPID, ORIGIN);
+  assert.equal((await post({ action: "enroll-passkey-options" })).status, 410, "no code, no passkey");
+  await post({ action: "enroll-start", name: "Aakash" });
+  assert.equal((await post({ action: "enroll-passkey-options" })).status, 410, "code not entered yet");
+  await post({ action: "enroll-verify", code: emailedCode() });
+  const o = await (await post({ action: "enroll-passkey-options" })).json();
+  const bad = await post({ action: "enroll-passkey-finish", response: dev.register(o.options, "https://evil.example") });
+  assert.equal(bad.status, 401);
+  assert.deepEqual(await A.listDevices(), []);
+  assert.equal((await post({ action: "enroll-passkey-finish", response: dev.register(o.options) })).status, 200);
+});
+
+test("passkey and authenticator app can both be enrolled; each signs in", async () => {
+  const dev = softAuthenticator(RPID, ORIGIN);
+  const app = await enroll("Shreeya");
+  mem._map.delete("upwork/pending.json");
+  await addPasskey(dev, "Aakash");
+  assert.deepEqual((await A.listDevices()).map((d) => d.type).sort(), ["authenticator", "passkey"]);
+  assert.equal((await signIn(dev)).res.status, 200);
+  const later = Date.now() + 90_000;
+  assert.equal((await A.login(totp.hotp(app.secret, totp.stepOf(later)), later)).ok, true);
+});
+
+test("passkey sign-in with no passkey enrolled says so; failed passkeys count toward the lockout", async () => {
+  const none = await post({ action: "login-passkey-options" });
+  assert.equal(none.status, 401);
+  assert.equal((await none.json()).needsSetup, true);
+  const dev = softAuthenticator(RPID, ORIGIN);
+  await addPasskey(dev);
+  const stranger = softAuthenticator(RPID, ORIGIN);
+  for (let i = 0; i < 8; i++) assert.equal((await signIn(stranger)).res.status, 401);
+  assert.equal((await post({ action: "login-passkey-options" })).status, 429);
 });

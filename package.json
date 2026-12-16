@@ -14,6 +14,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^13.3.3",
     "@vercel/blob": "^2.8.1",
     "motion": "^14.0.0",
     "nodemailer": "^6.9.16",

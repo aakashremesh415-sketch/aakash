@@ -1,9 +1,9 @@
-// /upwork/setup — add an authenticator app: name -> emailed code -> QR -> first code.
+// /upwork/setup — add a way to sign in: name -> emailed code -> a passkey (recommended) or an authenticator app (QR).
 import qrcode from "qrcode-generator";
 
 const $ = (s) => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
-const show = (n) => document.querySelectorAll("[data-step]").forEach((e) => { e.hidden = e.dataset.step !== String(n); });
+const show = (name) => document.querySelectorAll("[data-step]").forEach((e) => { e.hidden = e.dataset.step !== String(name); });
 const say = (id, msg) => { $(id).textContent = msg || ""; };
 
 const call = async (action, extra = {}) => {
@@ -12,6 +12,7 @@ const call = async (action, extra = {}) => {
   return body;
 };
 const busy = (btn, on, label) => { btn.disabled = on; btn.textContent = on ? "Please wait…" : label; };
+const done = () => { show("done"); setTimeout(() => { location.href = "/upwork"; }, 1200); };
 
 function drawQr(host, text) {
   const qr = qrcode(0, "M");
@@ -52,18 +53,41 @@ $("#form-code").addEventListener("submit", async (ev) => {
   const r = await call("enroll-verify", { code: $("#code8").value });
   busy(btn, false, "Continue");
   if (!r.ok) { say("#s2", r.error || "Something went wrong."); if (/expired/i.test(r.error || "")) show(1); return; }
+  $("#who-label").textContent = r.name;
+  $("#who-label2").textContent = r.name;
+  if (!window.PK || !PK.supported()) { $("#add-passkey").disabled = true; say("#s3", "This browser cannot create passkeys. Use an authenticator app instead."); }
+  show("choose");
+});
+
+// Passkey: the browser asks for a fingerprint, face or device PIN and makes the key pair; only the public key is sent.
+$("#add-passkey").addEventListener("click", async () => {
+  const btn = $("#add-passkey"); busy(btn, true); say("#s3", "");
+  try {
+    const o = await call("enroll-passkey-options");
+    if (!o.ok) { say("#s3", o.error || "Something went wrong."); if (/timed out/i.test(o.error || "")) show(1); return; }
+    const response = await PK.create(o.options);
+    const f = await call("enroll-passkey-finish", { response });
+    if (!f.ok) { say("#s3", f.error || "Something went wrong."); return; }
+    done();
+  } catch (e) { say("#s3", PK.message(e)); } finally { busy(btn, false, "Add a passkey"); }
+});
+
+// Authenticator app: a QR code, then the app's first code.
+$("#use-app").addEventListener("click", async () => {
+  const btn = $("#use-app"); busy(btn, true); say("#s3", "");
+  const r = await call("enroll-totp");
+  busy(btn, false, "Use an authenticator app instead");
+  if (!r.ok) { say("#s3", r.error || "Something went wrong."); return; }
   drawQr($("#qr"), r.uri);
   $("#secret").textContent = r.secret.replace(/(.{4})/g, "$1 ").trim();
-  $("#who-label").textContent = r.name;
-  show(3); $("#code6").focus();
+  show("app"); $("#code6").focus();
 });
 
 $("#form-confirm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const btn = $("#confirm"); busy(btn, true); say("#s3", "");
+  const btn = $("#confirm"); busy(btn, true); say("#s4", "");
   const r = await call("enroll-confirm", { code: $("#code6").value });
   busy(btn, false, "Finish");
-  if (!r.ok) { say("#s3", r.error || "Something went wrong."); if (/timed out/i.test(r.error || "")) show(1); return; }
-  show(4);
-  setTimeout(() => { location.href = "/upwork"; }, 1200);
+  if (!r.ok) { say("#s4", r.error || "Something went wrong."); if (/timed out/i.test(r.error || "")) show(1); return; }
+  done();
 });

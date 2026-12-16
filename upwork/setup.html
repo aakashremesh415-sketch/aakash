@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <title>Add an authenticator — Upwork dashboard</title>
+  <title>Add a sign-in method — Upwork dashboard</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/upwork/upwork.css">
@@ -16,11 +16,11 @@
   <main class="lock">
     <div class="lock__box steps">
       <p class="eyebrow">Private</p>
-      <h1>Add an authenticator</h1>
+      <h1>Add a sign-in method</h1>
 
       <form id="form-name" data-step="1" class="steps" autocomplete="off">
-        <p class="muted">Pick who this phone belongs to. A setup code is emailed to Aakash, who shares it with Shreeya if she is adding hers.</p>
-        <label for="who" class="muted small">This authenticator is for</label>
+        <p class="muted">Pick who this is for. A setup code is emailed to Aakash, who shares it with Shreeya if she is adding hers.</p>
+        <label for="who" class="muted small">This is for</label>
         <select id="who"><option>Aakash</option><option>Shreeya</option><option value="other">Someone else…</option></select>
         <input id="who-other" type="text" maxlength="30" placeholder="Name" aria-label="Name" hidden>
         <button class="btn" type="submit" id="send">Email me a code</button>
@@ -36,23 +36,32 @@
         <p class="status" id="s2" role="status" aria-live="polite"></p>
       </form>
 
-      <form id="form-confirm" data-step="3" class="steps" autocomplete="off" hidden>
-        <p class="muted">Open your authenticator app (Google Authenticator, Microsoft Authenticator, Authy…), add an account, and scan this for <b id="who-label"></b>.</p>
+      <div data-step="choose" class="steps" hidden>
+        <p class="muted">Code accepted for <b id="who-label"></b>. How should it sign in?</p>
+        <button class="btn" type="button" id="add-passkey">Add a passkey</button>
+        <p class="muted small">Recommended. Uses your fingerprint, face or device PIN. Nothing to type, and it cannot be phished.</p>
+        <button class="btn btn--ghost" type="button" id="use-app">Use an authenticator app instead</button>
+        <p class="status" id="s3" role="status" aria-live="polite"></p>
+      </div>
+
+      <form id="form-confirm" data-step="app" class="steps" autocomplete="off" hidden>
+        <p class="muted">Open your authenticator app (Google Authenticator, Microsoft Authenticator, Authy…), add an account, and scan this for <b id="who-label2"></b>.</p>
         <div class="qr" id="qr"></div>
         <p class="muted small">Can't scan? Enter this key by hand (time-based, 6 digits):</p>
         <p class="secret" id="secret"></p>
         <label for="code6" class="muted small">Then type the 6-digit code the app shows</label>
         <input id="code6" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" placeholder="123 456" required>
         <button class="btn" type="submit" id="confirm">Finish</button>
-        <p class="status" id="s3" role="status" aria-live="polite"></p>
+        <p class="status" id="s4" role="status" aria-live="polite"></p>
       </form>
 
-      <div data-step="4" hidden>
+      <div data-step="done" hidden>
         <h2>Done</h2>
-        <p class="muted">The authenticator is added. Opening the dashboard…</p>
+        <p class="muted">Added. Opening the dashboard…</p>
       </div>
     </div>
   </main>
+  <script src="/upwork/pk.js" defer></script>
   <script src="/upwork/setup.js" defer></script>
 </body>
 </html>

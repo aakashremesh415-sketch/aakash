@@ -294,7 +294,7 @@ function drawChart(m, r, days) {
 function renderDevices(devices) {
   fill("#devices", devices.map((d) => {
     const li = el("li");
-    li.append(el("span", "", `${d.name}, added ${prettyDay(d.addedAt.slice(0, 10))}`));
+    li.append(el("span", "", `${d.name} (${d.type === "passkey" ? "passkey" : "authenticator app"}), added ${prettyDay(d.addedAt.slice(0, 10))}`));
     const b = el("button", "link", "Remove");
     b.type = "button";
     b.setAttribute("aria-label", `Remove the authenticator for ${d.name}`);
@@ -333,6 +333,22 @@ function showLock() {
   DATA = null; $("#app").hidden = true; $("#lock").hidden = false;
   $("#unlock").disabled = false; $("#unlock").textContent = "Unlock"; $("#code").value = ""; $("#code").focus();
 }
+
+$("#pk-login").addEventListener("click", async () => {
+  const status = $("#lock-status"), btn = $("#pk-login");
+  status.textContent = "";
+  if (!window.PK || !PK.supported()) { status.textContent = "This browser cannot use passkeys. Use your authenticator code."; return; }
+  btn.disabled = true;
+  try {
+    const o = await call("login-passkey-options");
+    if (!o.body.ok) { status.textContent = o.body.error || "Could not start sign-in."; return; }
+    const response = await PK.get(o.body.options);
+    const f = await call("login-passkey-finish", { challengeId: o.body.challengeId, response });
+    const report = f.body.ok ? await fetchReport() : null;
+    if (!report) { status.textContent = f.body.error || "The report could not be loaded. Try again."; return; }
+    showApp(report);
+  } catch (e) { status.textContent = PK.message(e); } finally { btn.disabled = false; }
+});
 
 $("#lock-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();

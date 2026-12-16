@@ -1,9 +1,12 @@
 // /api/upwork — authenticator-app login for the private Upwork dashboard.
 //   GET   -> the report data (needs the session cookie) or 401
-//   POST  { action: "login", code }                       6-digit code from any enrolled authenticator
+//   POST  { action: "login-passkey-options" }             a challenge for the enrolled passkeys
+//         { action: "login-passkey-finish", challengeId, response }   the browser's signed answer
+//         { action: "login", code }                       6-digit code from an enrolled authenticator app
 //         { action: "enroll-start", name }                emails an 8-digit code to the owner
-//         { action: "enroll-verify", code }               checks that code, returns the new secret for the QR
-//         { action: "enroll-confirm", code }              first 6-digit code from the new app activates it
+//         { action: "enroll-verify", code }               checks that code: now a passkey or an authenticator app may be added
+//         { action: "enroll-passkey-options" } / { action: "enroll-passkey-finish", response }   add a passkey
+//         { action: "enroll-totp" } / { action: "enroll-confirm", code }   add an authenticator app (QR, then its first code)
 //         { action: "remove", id } / { action: "logout" } needs a session (remove) / clears it
 import { mailConfigured } from "./_lib/config.js";
 import { sendUpworkEnrollmentCode } from "./_lib/mail.js";
@@ -54,6 +57,21 @@ export async function POST(req) {
       return json(401, { ok: false, error: "That code is not right or has expired." });
     }
 
+    case "login-passkey-options": {
+      const r = await A.passkeyLoginOptions();
+      if (r.ok) return json(200, { ok: true, options: r.options, challengeId: r.challengeId });
+      if (r.locked) return json(429, { ok: false, error: `Too many failed attempts. Try again in ${r.retryMin} minutes.` });
+      return json(401, { ok: false, needsSetup: r.none === "all", error: r.none === "all" ? "No passkey is set up yet." : "No passkey is set up yet. Use your authenticator code, or add a passkey from the setup page." });
+    }
+
+    case "login-passkey-finish": {
+      const r = await A.passkeyLoginFinish(String(body.challengeId || ""), body.response);
+      if (r.ok) return withCookie(json(200, { ok: true }), A.sessionCookie(A.makeSession(r.device.id), secure));
+      if (r.locked) return json(429, { ok: false, error: `Too many failed attempts. Try again in ${r.retryMin} minutes.` });
+      if (r.expired) return json(410, { ok: false, error: "That sign-in took too long. Try again." });
+      return json(401, { ok: false, error: "That passkey was not accepted." });
+    }
+
     case "enroll-start": {
       if (!mailConfigured()) return json(503, { ok: false, error: "Email is not available right now." });
       const name = clean(body.name, 30);
@@ -80,9 +98,30 @@ export async function POST(req) {
 
     case "enroll-verify": {
       const r = await A.enrollVerify(String(body.code || ""));
-      if (r.ok) return json(200, { ok: true, name: r.name, secret: r.secret, uri: r.uri });
+      if (r.ok) return json(200, { ok: true, name: r.name });
       if (r.expired) return json(410, { ok: false, error: "That code expired. Ask for a new one." });
       return json(401, { ok: false, error: "That code is not right." });
+    }
+
+    case "enroll-passkey-options": {
+      const r = await A.passkeyRegisterOptions();
+      if (r.ok) return json(200, { ok: true, name: r.name, options: r.options });
+      return json(410, { ok: false, error: "Setup timed out. Start again." });
+    }
+
+    case "enroll-passkey-finish": {
+      const r = await A.passkeyRegisterFinish(body.response);
+      if (r.ok) return withCookie(json(200, { ok: true }), A.sessionCookie(A.makeSession(r.device.id), secure));
+      if (r.error === "full") return json(409, { ok: false, error: "The limit of sign-in methods was reached." });
+      if (r.error === "exists") return json(409, { ok: false, error: "That passkey is already added." });
+      if (r.expired) return json(410, { ok: false, error: "Setup timed out. Start again." });
+      return json(401, { ok: false, error: "The passkey could not be verified. Try again." });
+    }
+
+    case "enroll-totp": {
+      const r = await A.enrollTotp();
+      if (r.ok) return json(200, { ok: true, name: r.name, secret: r.secret, uri: r.uri });
+      return json(410, { ok: false, error: "Setup timed out. Start again." });
     }
 
     case "enroll-confirm": {

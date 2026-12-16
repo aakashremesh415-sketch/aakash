@@ -25,7 +25,7 @@ async function open(path = "/upwork", { colorScheme = "light", viewport = { widt
   const problems = [];
   page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/401|Failed to load resource/.test(m.text())) problems.push(m.text()); });
   page.on("pageerror", (e) => problems.push(String(e)));
-  await page.goto(site.origin + path);
+  await page.goto(site.web + path);
   return { ctx, page, problems };
 }
 // A current code from a phone's secret; each call moves the test clock to a fresh 30-second step.
@@ -35,13 +35,15 @@ const axe = async (page) => page.evaluate(async () => (await axe.run(document, {
 
 // Adds an authenticator through the real setup page; returns its secret (what a phone would hold).
 async function enrollInBrowser(page, who) {
-  await page.goto(site.origin + "/upwork/setup");
+  await page.goto(site.web + "/upwork/setup");
   await page.selectOption("#who", who);
   await page.click("#send");
   await page.waitForSelector("#code8:visible");
   assert.equal(site.outbox.at(-1).to.address, "aakashremesh415@gmail.com");
   await page.fill("#code8", emailedCode());
   await page.click("#verify");
+  await page.waitForSelector("#use-app:visible");
+  await page.click("#use-app");
   await page.waitForSelector("#qr svg");
   const secret = unbase32((await page.textContent("#secret")).replace(/\s/g, ""));
   await page.fill("#code6", fresh(secret));
@@ -66,7 +68,7 @@ test("setup: emailed code, QR, first code, then straight into the dashboard", as
   const { ctx, page, problems } = await open("/upwork/setup");
   aakash = await enrollInBrowser(page, "Aakash");
   await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
-  assert.match(await page.textContent("#devices"), /Aakash, added/);
+  assert.match(await page.textContent("#devices"), /Aakash \(authenticator app\), added/);
   assert.deepEqual(problems, []);
   await ctx.close();
 });
@@ -82,11 +84,13 @@ test("a wrong emailed code and a wrong app code are refused", async () => {
   assert.match(await page.textContent("#s2"), /not right/i);
   await page.fill("#code8", emailedCode());
   await page.click("#verify");
+  await page.waitForSelector("#use-app:visible");
+  await page.click("#use-app");
   await page.waitForSelector("#qr svg");
   await page.fill("#code6", "000000");
   await page.click("#confirm");
-  await page.waitForSelector("#s3:not(:empty)");
-  assert.match(await page.textContent("#s3"), /not right/i);
+  await page.waitForSelector("#s4:not(:empty)");
+  assert.match(await page.textContent("#s4"), /not right/i);
   await ctx.close();
 });
 
@@ -221,6 +225,34 @@ test("account filter: All plus each account, earnings by month per account, no a
   await page.selectOption("#f-account", "juhi");
   assert.match(await text("#connects-cards"), /Connects balance —/i);
   assert.equal(await text("#synced"), "Never synced");
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+
+test("passkey: added with the emailed code, then signs in after sign out", async () => {
+  site.mem._map.delete("upwork/pending.json");
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  const problems = [];
+  page.on("pageerror", (e) => problems.push(String(e)));
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await page.goto(site.web + "/upwork/setup");
+  await page.selectOption("#who", "Shreeya");
+  await page.click("#send");
+  await page.waitForSelector("#code8:visible");
+  await page.fill("#code8", emailedCode());
+  await page.click("#verify");
+  await page.waitForSelector("#add-passkey:visible");
+  await page.click("#add-passkey");
+  await page.waitForURL("**/upwork", { timeout: 15000 });
+  await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  assert.match(await page.textContent("#devices"), /Shreeya \(passkey\), added/);
+  await page.click("#logout");
+  await page.waitForSelector("#lock:not([hidden])");
+  await page.click("#pk-login");
+  await page.waitForSelector("#app:not([hidden])", { timeout: 15000 });
   assert.deepEqual(problems, []);
   await ctx.close();
 });

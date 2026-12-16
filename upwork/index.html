@@ -17,12 +17,14 @@
     <form class="lock__box" id="lock-form" autocomplete="off">
       <p class="eyebrow">Private</p>
       <h1>Upwork dashboard</h1>
-      <p class="muted">Enter the 6-digit code from your authenticator app.</p>
+      <button class="btn" type="button" id="pk-login">Sign in with a passkey</button>
+      <p class="muted small">Uses your fingerprint, face or device PIN.</p>
+      <p class="muted or">Or use the 6-digit code from your authenticator app</p>
       <label for="code" class="sr">6-digit code</label>
-      <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="7" autocomplete="one-time-code" placeholder="123 456" required autofocus>
-      <button class="btn" type="submit" id="unlock">Unlock</button>
+      <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="7" autocomplete="one-time-code" placeholder="123 456">
+      <button class="btn btn--ghost" type="submit" id="unlock">Unlock with code</button>
       <p class="status" id="lock-status" role="status" aria-live="polite"></p>
-      <p class="muted small">No authenticator yet? <a href="/upwork/setup">Set one up</a>. The setup code is emailed to Aakash.</p>
+      <p class="muted small">New here? <a href="/upwork/setup">Add a passkey or authenticator</a>. The setup code is emailed to Aakash.</p>
     </form>
   </main>
 
@@ -105,6 +107,7 @@
       <p id="notes-text"></p>
     </details>
   </div>
+  <script src="/upwork/pk.js" defer></script>
   <script src="/upwork/upwork.js" defer></script>
 </body>
 </html>

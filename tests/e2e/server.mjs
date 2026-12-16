@@ -17,6 +17,7 @@ export async function startServer() {
     SMTP_HOST: "127.0.0.1", MAIL_FROM: "Aakash Remesh <hello@aakashremesh.com>", OWNER_EMAIL: "owner@example.com",
     MEETING_URL: "https://meet.google.com/test-link-abc", BOOKING_SECRET: "e2e-secret-0123456789abcdef", SITE_URL: origin,
     UPWORK_SECRET: "e2e-upwork-secret-0123456789abcdef",
+    UPWORK_RP_ID: "localhost", UPWORK_ORIGINS: `http://localhost:${server.address().port}`,
   });
   for (const k of ["GOOGLE_CLIENT_ID", "MS_TENANT_ID"]) delete process.env[k];
 
@@ -69,5 +70,5 @@ export async function startServer() {
     }
   });
 
-  return { origin, outbox, mem, store, now: () => Date.now() + skew, advance: (s) => { skew += s * 1000; }, close: () => new Promise((r) => server.close(r)) };
+  return { origin, web: `http://localhost:${server.address().port}`, outbox, mem, store, now: () => Date.now() + skew, advance: (s) => { skew += s * 1000; }, close: () => new Promise((r) => server.close(r)) };
 }
