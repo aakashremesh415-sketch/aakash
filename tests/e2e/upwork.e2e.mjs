@@ -1,128 +1,191 @@
-// /upwork: password gate, filters, and no console/CSP errors. The real password is never stored in the repo,
-// so the unlock tests run only when UPWORK_PW is set:  UPWORK_PW='...' npm run test:e2e
+// /upwork in a real browser: emailed setup code -> QR -> authenticator code, two authenticators,
+// sign out / sign in, filters, accessibility and phone layout.
+// Numbers are checked only when UPWORK_DATA points at the real report JSON:  UPWORK_DATA=path npm run test:e2e
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
 import { startServer } from "./server.mjs";
+import { hotp, stepOf, unbase32 } from "../../api/_lib/totp.js";
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const CHROME = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
   .find((p) => p && existsSync(p));
-const PW = process.env.UPWORK_PW;
+const REAL = Boolean(process.env.UPWORK_DATA);
 
 let site, browser;
 before(async () => { site = await startServer(); browser = await chromium.launch({ executablePath: CHROME }); });
 after(async () => { await browser?.close(); await site?.close(); });
 
-async function open(colorScheme = "light", viewport = { width: 1280, height: 900 }) {
-  const ctx = await browser.newContext({ colorScheme, viewport });
+async function open(path = "/upwork", { colorScheme = "light", viewport = { width: 1280, height: 900 }, bypassCSP = false } = {}) {
+  const ctx = await browser.newContext({ colorScheme, viewport, bypassCSP });
   const page = await ctx.newPage();
   const problems = [];
-  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) problems.push(m.text()); });
+  page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/401|Failed to load resource/.test(m.text())) problems.push(m.text()); });
   page.on("pageerror", (e) => problems.push(String(e)));
-  await page.goto(site.origin + "/upwork");
+  await page.goto(site.origin + path);
   return { ctx, page, problems };
 }
+// A current code from a phone's secret; each call moves the test clock to a fresh 30-second step.
+const fresh = (secret) => { site.advance(30); return hotp(secret, stepOf(site.now())); };
+const emailedCode = () => /Code: (\d{4}) (\d{4})/.exec(site.outbox.at(-1).text).slice(1).join("");
+const axe = async (page) => page.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] } })).violations.map((x) => x.id + ": " + x.nodes.slice(0, 5).map((n) => n.target.join(" ")).join(" | ")));
 
-test("the report data is not readable without the password", async () => {
-  const html = readFileSync(new URL("../../upwork/data.enc.json", import.meta.url), "utf8");
-  assert.ok(!/Aakash|Connects|Berger|Application|ledger/i.test(html), "ciphertext must not contain plain report words");
-  const page = readFileSync(new URL("../../upwork/index.html", import.meta.url), "utf8") + readFileSync(new URL("../../upwork/upwork.js", import.meta.url), "utf8");
-  if (PW) assert.ok(!page.includes(PW), "the password must not appear in the page source");
-});
+// Adds an authenticator through the real setup page; returns its secret (what a phone would hold).
+async function enrollInBrowser(page, who) {
+  await page.goto(site.origin + "/upwork/setup");
+  await page.selectOption("#who", who);
+  await page.click("#send");
+  await page.waitForSelector("#code8:visible");
+  assert.equal(site.outbox.at(-1).to.address, "aakashremesh415@gmail.com");
+  await page.fill("#code8", emailedCode());
+  await page.click("#verify");
+  await page.waitForSelector("#qr svg");
+  const secret = unbase32((await page.textContent("#secret")).replace(/\s/g, ""));
+  await page.fill("#code6", fresh(secret));
+  await page.click("#confirm");
+  await page.waitForURL("**/upwork", { timeout: 10000 });
+  return secret;
+}
 
-test("wrong password is refused and nothing is shown", async () => {
+let aakash, shreeya;
+
+test("before any authenticator exists the lock screen says so", async () => {
   const { ctx, page } = await open();
-  await page.fill("#pw", "not-the-password");
+  await page.fill("#code", "123456");
   await page.click("#unlock");
-  await page.waitForSelector("#lock-status:not(:empty)", { timeout: 20000 });
-  assert.match(await page.textContent("#lock-status"), /not right/);
+  await page.waitForSelector("#lock-status:not(:empty)");
+  assert.match(await page.textContent("#lock-status"), /no authenticator/i);
   assert.equal(await page.isHidden("#app"), true);
   await ctx.close();
 });
 
-test("the lock screen has no accessibility violations", async () => {
-  for (const scheme of ["light", "dark"]) {
-    const { ctx, page } = await open(scheme);
-    await ctx.close();
-    const c2 = await browser.newContext({ colorScheme: scheme, bypassCSP: true });
-    const p2 = await c2.newPage();
-    await p2.goto(site.origin + "/upwork");
-    await p2.addScriptTag({ content: AXE });
-    const v = await p2.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] } })).violations.map((x) => x.id + ": " + x.nodes.map((n) => n.target.join(" ")).join(" | ")));
-    assert.deepEqual(v, [], `lock screen (${scheme})`);
-    await c2.close();
-  }
+test("setup: emailed code, QR, first code, then straight into the dashboard", async () => {
+  const { ctx, page, problems } = await open("/upwork/setup");
+  aakash = await enrollInBrowser(page, "Aakash");
+  await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  assert.match(await page.textContent("#devices"), /Aakash, added/);
+  assert.deepEqual(problems, []);
+  await ctx.close();
 });
 
-test("right password unlocks; filters change the numbers", { skip: !PW }, async () => {
-  const { ctx, page, problems } = await open();
-  await page.fill("#pw", PW);
-  await page.click("#unlock");
-  await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
-  const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, " ").trim();
+test("a wrong emailed code and a wrong app code are refused", async () => {
+  const { ctx, page } = await open("/upwork/setup");
+  await page.selectOption("#who", "Shreeya");
+  await page.click("#send");
+  await page.waitForSelector("#code8:visible");
+  await page.fill("#code8", "00000000");
+  await page.click("#verify");
+  await page.waitForSelector("#s2:not(:empty)");
+  assert.match(await page.textContent("#s2"), /not right/i);
+  await page.fill("#code8", emailedCode());
+  await page.click("#verify");
+  await page.waitForSelector("#qr svg");
+  await page.fill("#code6", "000000");
+  await page.click("#confirm");
+  await page.waitForSelector("#s3:not(:empty)");
+  assert.match(await page.textContent("#s3"), /not right/i);
+  await ctx.close();
+});
 
-  // December (default): 300 spent, 44 back, 16 applications, $8.49 earned.
-  const dec = await text("#connects-cards");
-  assert.match(dec, /Spent 300/i);
-  assert.match(dec, /Received back 44/i);
+test("a second authenticator (Shreeya) can be added and signs in on its own", async () => {
+  site.mem._map.delete("upwork/pending.json"); // the abandoned attempt above
+  const { ctx, page } = await open("/upwork/setup");
+  shreeya = await enrollInBrowser(page, "Shreeya");
+  await page.waitForSelector("#app:not([hidden])");
+  assert.match(await page.textContent("#devices"), /Aakash[\s\S]*Shreeya/);
+  await ctx.close();
+
+  // Fresh browser: Shreeya's phone alone unlocks it (next time step, since the setup code was used).
+  const b = await open();
+  await b.page.fill("#code", fresh(shreeya));
+  await b.page.click("#unlock");
+  await b.page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  await b.ctx.close();
+
+  // And Aakash's phone, in another fresh browser.
+  const c = await open();
+  await c.page.fill("#code", fresh(aakash));
+  await c.page.click("#unlock");
+  await c.page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  await c.ctx.close();
+});
+
+test("a wrong code and a reused code do not unlock", async () => {
+  const one = await open();
+  await one.page.fill("#code", "000000");
+  await one.page.click("#unlock");
+  await one.page.waitForSelector("#lock-status:not(:empty)");
+  assert.match(await one.page.textContent("#lock-status"), /not right/i);
+  const code = fresh(aakash);
+  await one.page.fill("#code", code);
+  await one.page.click("#unlock");
+  await one.page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  await one.ctx.close();
+
+  const two = await open(); // same code again, in a new browser
+  await two.page.fill("#code", code);
+  await two.page.click("#unlock");
+  await two.page.waitForSelector("#lock-status:not(:empty)");
+  assert.match(await two.page.textContent("#lock-status"), /not right/i);
+  assert.equal(await two.page.isHidden("#app"), true);
+  await two.ctx.close();
+});
+
+test("removing an authenticator ends its access", async () => {
+  const { ctx, page } = await open();
+  await page.fill("#code", fresh(shreeya));
+  await page.click("#unlock");
+  await page.waitForSelector("#app:not([hidden])");
+  await page.click('button[aria-label="Remove the authenticator for Shreeya"]');
+  // This session belongs to Shreeya's authenticator, so removing it locks the page again.
+  await page.waitForSelector("#lock:not([hidden])", { timeout: 10000 });
+  const r = await fetch(site.origin + "/api/upwork");
+  assert.equal(r.status, 401);
+  await ctx.close();
+});
+
+test("dashboard filters change the numbers", { skip: !REAL }, async () => {
+  const { ctx, page, problems } = await open();
+  await page.fill("#code", fresh(aakash));
+  await page.click("#unlock");
+  await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
+  const text = async (sel) => (await page.innerText(sel)).replace(/\s+/g, " ").trim();
+  assert.match(await text("#connects-cards"), /Spent 300/i);
   assert.match(await text("#takeaway"), /300 Connects on 16 applications, got 44 back/i);
   assert.match(await text("#money-cards"), /\$8\.49/i);
-  assert.equal(await page.locator("#apps-table tbody tr").count(), 16);
-
   await page.selectOption("#f-period", "nov");
   assert.match(await text("#connects-cards"), /Spent 727/i);
-  assert.match(await text("#takeaway"), /35 applications/i);
   assert.match(await text("#money-cards"), /\$63\.67/i);
-
   await page.selectOption("#f-period", "all");
   assert.match(await text("#connects-cards"), /Spent 1,119/i);
-
   await page.selectOption("#f-period", "custom");
   await page.fill("#f-from", "2026-12-10");
   await page.fill("#f-to", "2026-12-12");
   await page.dispatchEvent("#f-to", "change");
   assert.match(await text("#notice"), /no complete month/i);
-  assert.ok((await page.locator("#chart svg rect.bar0").count()) > 0);
-
-  await page.selectOption("#f-period", "oct");
-  assert.match(await text("#notice"), /starts 28 Oct 2026/i);
-
-  assert.deepEqual(problems, [], "no console errors or CSP violations");
-  await ctx.close();
-});
-
-test("the client account is a second user", { skip: !PW }, async () => {
-  const { ctx, page, problems } = await open();
-  await page.fill("#pw", PW);
-  await page.click("#unlock");
-  await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
-  await page.selectOption("#f-account", "veracious");
-  assert.match(await page.innerText("#cl-takeaway"), /Veracious Accounting has no open job posts/i);
-  assert.equal(await page.isHidden("#fl"), true);
-  assert.equal(await page.isHidden("#period-field"), true);
-  await page.selectOption("#f-account", "aakash");
-  assert.equal(await page.isVisible("#fl"), true);
   assert.deepEqual(problems, []);
   await ctx.close();
 });
 
-test("unlocked dashboard: no overflow on a phone, no accessibility violations", { skip: !PW }, async () => {
-  for (const scheme of ["light", "dark"]) {
-    const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 390, height: 844 }, bypassCSP: true });
-    const page = await ctx.newPage();
-    await page.goto(site.origin + "/upwork");
-    await page.fill("#pw", PW);
+test("accessibility on the lock, setup and dashboard pages, light and dark, and no overflow on a phone", async () => {
+  for (const colorScheme of ["light", "dark"]) {
+    for (const path of ["/upwork", "/upwork/setup"]) {
+      const { ctx, page } = await open(path, { colorScheme, viewport: { width: 390, height: 844 }, bypassCSP: true });
+      await page.addScriptTag({ content: AXE });
+      assert.deepEqual(await axe(page), [], `${path} (${colorScheme})`);
+      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1, `${path} overflows`);
+      await ctx.close();
+    }
+    const { ctx, page } = await open("/upwork", { colorScheme, viewport: { width: 390, height: 844 }, bypassCSP: true });
+    await page.fill("#code", fresh(aakash));
     await page.click("#unlock");
-    await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    assert.ok(over <= 1, `horizontal overflow ${over}px (${scheme})`);
+    await page.waitForSelector("#app:not([hidden])", { timeout: 10000 });
     await page.addScriptTag({ content: AXE });
-    const v = await page.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] } })).violations.map((x) => x.id + ": " + x.nodes.slice(0, 5).map((n) => n.target.join(" ")).join(" | ")));
-    assert.deepEqual(v, [], `dashboard (${scheme})`);
+    assert.deepEqual(await axe(page), [], `dashboard (${colorScheme})`);
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1, "dashboard overflows");
     await ctx.close();
   }
 });

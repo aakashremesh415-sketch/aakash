@@ -221,3 +221,24 @@ export async function sendMessageToOwner(m) {
       `<div style="margin:16px 0 0;padding:14px 16px;background:#f2f2f4;border-radius:12px;white-space:pre-wrap;font-size:15px;line-height:1.55">${escapeHtml(m.message)}</div>`),
   });
 }
+
+/** The one-time code that lets a new authenticator app be added to /upwork. Goes to the owner only. */
+export async function sendUpworkEnrollmentCode({ to, code, name, ip, at = new Date() }) {
+  const t = await transport();
+  const shown = `${code.slice(0, 4)} ${code.slice(4)}`;
+  return t.sendMail({
+    from: fromAddress(),
+    to: { name: MAIL.ownerName, address: to },
+    subject: `Upwork dashboard: code to add an authenticator for ${name}`,
+    text: `Someone asked to add an authenticator app for "${name}" on the Upwork dashboard.
+
+Code: ${shown}
+
+It works once and expires in 10 minutes. Requested ${at.toISOString()} from IP ${ip}.
+If this was not you or Shreeya, ignore this email: nothing is added without the code.`,
+    html: layout("Add an authenticator", `<p style="margin:0 0 14px;font-size:15px;line-height:1.55">Someone asked to add an authenticator app for <b>${escapeHtml(name)}</b> on the Upwork dashboard. Enter this code on the setup page:</p>
+<p style="margin:0 0 14px;font:600 32px/1.2 monospace;letter-spacing:.18em">${escapeHtml(shown)}</p>` +
+      table([row("Valid for", "10 minutes, one use"), row("Requested", at.toISOString()), row("From IP", ip)]) +
+      `<p style="margin:16px 0 0;color:#5d616b;font-size:14px">If this was not you or Shreeya, ignore this email. Nothing is added without the code.</p>`),
+  });
+}

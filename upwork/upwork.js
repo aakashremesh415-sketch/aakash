@@ -1,12 +1,10 @@
-// /upwork — password-protected Upwork dashboard.
-// The report data is stored encrypted (AES-GCM, key from PBKDF2) in data.enc.json. The password is never
-// stored or sent anywhere: the browser derives the key from what is typed and decrypts locally.
+// /upwork — private Upwork dashboard. Access is by an authenticator-app code (see /upwork/setup).
+// The report is served by /api/upwork only after a valid session; nothing readable is stored in this page.
 const $ = (s) => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
 const usd = (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const int = (v) => Number(v).toLocaleString("en-US");
 const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-US");
-const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const prettyDay = (d) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const addDays = (d, n) => { const t = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)) + n * 864e5; return new Date(t).toISOString().slice(0, 10); };
@@ -14,17 +12,16 @@ const daysBetween = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7
 
 let DATA = null;
 
-async function decrypt(password) {
-  const res = await fetch("/upwork/data.enc.json", { cache: "no-store" });
-  if (!res.ok) throw new Error("data");
-  const pkg = await res.json();
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt: b64(pkg.salt), iterations: pkg.iter, hash: "SHA-256" },
-    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(pkg.iv) }, key, b64(pkg.ct));
-  return JSON.parse(new TextDecoder().decode(plain));
-}
+const call = async (action, extra = {}) => {
+  const res = await fetch("/api/upwork", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
+  let body = {}; try { body = await res.json(); } catch { /* keep empty */ }
+  return { status: res.status, body };
+};
+const fetchReport = async () => {
+  const res = await fetch("/api/upwork", { cache: "no-store" });
+  if (res.status !== 200) return null;
+  return res.json();
+};
 
 // ---------- periods ----------
 function periods() {
@@ -98,12 +95,8 @@ function compute(acct, r) {
 // ---------- render ----------
 function render() {
   const acct = DATA.accounts.find((a) => a.id === $("#f-account").value) || DATA.accounts[0];
-  const isClient = acct.role === "Client";
-  $("#fl").hidden = isClient; $("#cl").hidden = !isClient;
-  $("#period-field").hidden = isClient;
   const r = currentRange();
-  $("#custom-from").hidden = $("#custom-to").hidden = isClient || r.id !== "custom";
-  if (isClient) { renderClient(acct); return; }
+  $("#custom-from").hidden = $("#custom-to").hidden = r.id !== "custom";
   const m = compute(acct, r);
   const snap = acct.snapshot;
   const days = daysBetween(r.start, r.end) + 1;
@@ -212,22 +205,23 @@ function drawChart(m, r, days) {
   host.replaceChildren(svg, tip);
 }
 
-function renderClient(acct) {
-  const c = acct.client;
-  $("#meta").textContent = `${acct.name}, ${acct.role.toLowerCase()} account · read ${prettyDay(DATA.generated.slice(0, 10))} · times in UTC`;
-  const n = $("#notice"); n.hidden = false;
-  n.textContent = "This is a hiring account. Connects and earnings belong to the freelancer account, so period filters do not apply here.";
-  $("#cl-takeaway").textContent = c.open_jobs || c.active_contracts || c.pending_offers
-    ? `${acct.name} has ${c.open_jobs} open job posts, ${c.active_contracts} active contracts and ${c.pending_offers} pending offers.`
-    : `${acct.name} has no open job posts, active contracts or pending offers.`;
-  fill("#client-cards", [
-    card("Open job posts", String(c.open_jobs), `${c.proposals_received} proposals received`),
-    card("Active contracts", String(c.active_contracts), "Contracts currently running"),
-    card("Pending offers", String(c.pending_offers), "No offers on record"),
-    card("Messages awaiting your reply", String(c.messages_awaiting), c.last_message),
-    card("Plan", c.plan, "Renewal date is not available from Upwork"),
-  ]);
-  $("#notes-text").textContent = "Read from the Upwork client dashboard, contract search and offers list. Spend is not shown: the account has no contracts or offers on record. It is a snapshot and does not update by itself.";
+function renderDevices(devices) {
+  fill("#devices", devices.map((d) => {
+    const li = el("li");
+    li.append(el("span", "", `${d.name}, added ${prettyDay(d.addedAt.slice(0, 10))}`));
+    const b = el("button", "link", "Remove");
+    b.type = "button";
+    b.setAttribute("aria-label", `Remove the authenticator for ${d.name}`);
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      const r = await call("remove", { id: d.id });
+      if (r.status === 401) { showLock(); return; }
+      if (r.body.ok) renderDevices(r.body.devices);
+      if (!(await fetchReport())) showLock();
+    });
+    li.append(b);
+    return li;
+  }));
 }
 
 // ---------- setup ----------
@@ -242,21 +236,33 @@ function setup() {
   let t; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (DATA) render(); }, 150); });
 }
 
-$("#lock-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const status = $("#lock-status"), btn = $("#unlock"), pw = $("#pw");
-  status.textContent = ""; btn.disabled = true; btn.textContent = "Checking…";
-  try {
-    DATA = await decrypt(pw.value);
-  } catch (e) {
-    status.textContent = e.message === "data" ? "The report could not be loaded. Try again." : "That password is not right.";
-    btn.disabled = false; btn.textContent = "Unlock"; pw.select();
-    return;
-  }
-  pw.value = "";
+function showApp(report) {
+  DATA = report.data;
   setup();
+  renderDevices(report.devices);
   $("#lock").hidden = true; $("#app").hidden = false;
   render();
+}
+function showLock() {
+  DATA = null; $("#app").hidden = true; $("#lock").hidden = false;
+  $("#unlock").disabled = false; $("#unlock").textContent = "Unlock"; $("#code").value = ""; $("#code").focus();
+}
+
+$("#lock-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const status = $("#lock-status"), btn = $("#unlock"), input = $("#code");
+  status.textContent = ""; btn.disabled = true; btn.textContent = "Checking…";
+  const r = await call("login", { code: input.value });
+  const report = r.body.ok ? await fetchReport() : null;
+  if (!report) {
+    status.textContent = r.body.error || "The report could not be loaded. Try again.";
+    btn.disabled = false; btn.textContent = "Unlock"; input.select();
+    return;
+  }
+  showApp(report);
 });
 
-$("#lock-again").addEventListener("click", () => { DATA = null; $("#app").hidden = true; $("#lock").hidden = false; $("#unlock").disabled = false; $("#unlock").textContent = "Unlock"; $("#pw").focus(); });
+$("#logout").addEventListener("click", async () => { await call("logout"); showLock(); });
+
+// A valid session cookie skips the code.
+fetchReport().then((report) => { if (report) showApp(report); });

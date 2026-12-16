@@ -16,6 +16,7 @@ export async function startServer() {
   Object.assign(process.env, {
     SMTP_HOST: "127.0.0.1", MAIL_FROM: "Aakash Remesh <hello@aakashremesh.com>", OWNER_EMAIL: "owner@example.com",
     MEETING_URL: "https://meet.google.com/test-link-abc", BOOKING_SECRET: "e2e-secret-0123456789abcdef", SITE_URL: origin,
+    UPWORK_SECRET: "e2e-upwork-secret-0123456789abcdef",
   });
   for (const k of ["GOOGLE_CLIENT_ID", "MS_TENANT_ID"]) delete process.env[k];
 
@@ -25,11 +26,18 @@ export async function startServer() {
   store.useStore(mem);
   const outbox = [];
   mail.useTransport({ async sendMail(m) { outbox.push(m); return { messageId: String(outbox.length) }; } });
+  const upwork = await import("../../api/upwork.js");
+  const upworkAuth = await import("../../api/_lib/upwork-auth.js");
+  upworkAuth.useData(process.env.UPWORK_DATA ? JSON.parse((await import("node:fs")).readFileSync(process.env.UPWORK_DATA, "utf8")) : { generated: "2026-12-16T12:00:00Z", connects_from: "2026-10-28", connects_to: "2026-12-16", connect_usd: 0.15, accounts: [{ id: "t", name: "Test User", role: "Freelancer", ledger: [], proposals: [], earnings: [], snapshot: { as_of: "2026-12-16T12:00:00Z", available: 1, pending_gross: 1, pending_net: 1, connects_balance: 1, badge_connects_per_week: 14, active_contracts: 0, open_invitations: 0, open_offers: 0, plan: "x" } }] });
+  let skew = 0; // test clock: lets a test move on to the next authenticator time step
+  upworkAuth.useClock(() => Date.now() + skew);
   const api = {
     "GET /api/slots": (await import("../../api/slots.js")).GET,
     "POST /api/book": (await import("../../api/book.js")).POST,
     "POST /api/cancel": (await import("../../api/cancel.js")).POST,
     "POST /api/message": (await import("../../api/message.js")).POST,
+    "GET /api/upwork": upwork.GET,
+    "POST /api/upwork": upwork.POST,
   };
 
   server.on("request", async (req, res) => {
@@ -61,5 +69,5 @@ export async function startServer() {
     }
   });
 
-  return { origin, outbox, mem, store, close: () => new Promise((r) => server.close(r)) };
+  return { origin, outbox, mem, store, now: () => Date.now() + skew, advance: (s) => { skew += s * 1000; }, close: () => new Promise((r) => server.close(r)) };
 }

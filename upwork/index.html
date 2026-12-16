@@ -17,11 +17,12 @@
     <form class="lock__box" id="lock-form" autocomplete="off">
       <p class="eyebrow">Private</p>
       <h1>Upwork dashboard</h1>
-      <p class="muted">Enter the password to view the report.</p>
-      <label for="pw" class="sr">Password</label>
-      <input id="pw" name="pw" type="password" autocomplete="current-password" required autofocus>
+      <p class="muted">Enter the 6-digit code from your authenticator app.</p>
+      <label for="code" class="sr">6-digit code</label>
+      <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="7" autocomplete="one-time-code" placeholder="123 456" required autofocus>
       <button class="btn" type="submit" id="unlock">Unlock</button>
       <p class="status" id="lock-status" role="status" aria-live="polite"></p>
+      <p class="muted small">No authenticator yet? <a href="/upwork/setup">Set one up</a>. The setup code is emailed to Aakash.</p>
     </form>
   </main>
 
@@ -31,7 +32,7 @@
         <h1>Upwork Freelancer Dashboard</h1>
         <p class="meta" id="meta"></p>
       </div>
-      <button class="btn btn--ghost" type="button" id="lock-again">Lock</button>
+      
     </header>
 
     <section class="filters" aria-label="Filters">
@@ -96,13 +97,11 @@
 
     </div>
 
-    <div id="cl" hidden>
-      <p class="lede" id="cl-takeaway"></p>
-      <section aria-labelledby="h-cl">
-        <h2 id="h-cl">Hiring activity</h2>
-        <div class="grid" id="client-cards"></div>
-      </section>
-    </div>
+    <section aria-labelledby="h-auth" id="manage">
+      <h2 id="h-auth">Authenticators</h2>
+      <ul class="devices" id="devices"></ul>
+      <p class="muted small"><a href="/upwork/setup">Add an authenticator</a> · <button class="link" type="button" id="logout">Sign out</button></p>
+    </section>
 
     <details class="notes">
       <summary>How these numbers are worked out</summary>

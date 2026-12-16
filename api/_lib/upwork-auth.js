@@ -1,0 +1,175 @@
+// Access control for /upwork: authenticator-app (TOTP) login, enrollment by an emailed code, and the
+// report data. Everything is keyed from one server secret (UPWORK_SECRET); nothing works without it.
+//
+// Blob store (private):
+//   upwork/auth.json     -> enrolled authenticators; each TOTP secret is encrypted with UPWORK_SECRET
+//   upwork/pending.json  -> the one enrollment in progress (hash of the emailed code, then the new secret)
+//   upwork/fails.json    -> failed-login counter that locks logins for a while (stops code guessing)
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { rawStore } from "./store.js";
+import { base32, newSecret, otpauthUri, unbase32, verifyTotp } from "./totp.js";
+import encryptedData from "./upwork-data.enc.json" with { type: "json" };
+
+export const COOKIE = "up_session";
+export const SESSION_HOURS = 12;
+export const MAX_DEVICES = 6;
+export const CODE_MINUTES = 10;
+export const CONFIRM_MINUTES = 15;
+export const LOCK = { fails: 8, windowMin: 15 };
+export const ENROLL_TO = (process.env.UPWORK_ENROLL_EMAIL || "aakashremesh415@gmail.com").trim();
+
+const AUTH = "upwork/auth.json", PENDING = "upwork/pending.json", FAILS = "upwork/fails.json";
+
+export const configured = () => (process.env.UPWORK_SECRET || "").length >= 24;
+const key = (purpose) => createHash("sha256").update(`${process.env.UPWORK_SECRET}:${purpose}`).digest();
+const b64u = (b) => Buffer.from(b).toString("base64url");
+
+/** AES-256-GCM with a purpose-specific key. Output: base64url(iv | tag | ciphertext). */
+export function sealWith(purpose, obj) {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key(purpose), iv);
+  const data = Buffer.concat([c.update(JSON.stringify(obj), "utf8"), c.final()]);
+  return b64u(Buffer.concat([iv, c.getAuthTag(), data]));
+}
+export function openWith(purpose, text) {
+  try {
+    const raw = Buffer.from(String(text), "base64url");
+    const d = createDecipheriv("aes-256-gcm", key(purpose), raw.subarray(0, 12));
+    d.setAuthTag(raw.subarray(12, 28));
+    return JSON.parse(Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString("utf8"));
+  } catch { return null; }
+}
+
+let clock = null;
+/** Tests control the clock so authenticator time steps can be advanced without waiting. */
+export function useClock(fn) { clock = fn; }
+const nowMs = () => (clock ? clock() : Date.now());
+
+// ---- report data -------------------------------------------------------------------------------
+let dataOverride = null;
+/** Tests inject plain report data. */
+export function useData(d) { dataOverride = d; }
+export const loadData = () => dataOverride || openWith("upwork-data", encryptedData.data);
+
+// ---- small json documents in the blob store ----------------------------------------------------
+async function readDoc(path, fallback) {
+  const s = await rawStore();
+  const t = await s.read(path);
+  if (!t) return fallback;
+  try { return JSON.parse(t); } catch { return fallback; }
+}
+async function writeDoc(path, doc) { await (await rawStore()).put(path, JSON.stringify(doc)); }
+async function dropDoc(path) { await (await rawStore()).remove([path]); }
+
+const readAuth = () => readDoc(AUTH, { v: 1, devices: [] });
+export async function listDevices() {
+  return (await readAuth()).devices.map((d) => ({ id: d.id, name: d.name, addedAt: d.addedAt }));
+}
+
+// ---- sessions ----------------------------------------------------------------------------------
+const sign = (payload) => b64u(createHmac("sha256", key("session")).update(payload).digest());
+export function makeSession(deviceId, now = nowMs()) {
+  const payload = b64u(JSON.stringify({ d: deviceId, exp: now + SESSION_HOURS * 3600_000 }));
+  return `${payload}.${sign(payload)}`;
+}
+/** The enrolled device behind a valid session cookie, or null (also null once that device is removed). */
+export async function sessionDevice(req, now = nowMs()) {
+  const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(req.headers.get("cookie") || "");
+  if (!m) return null;
+  const [payload, mac] = m[1].split(".");
+  if (!payload || !mac) return null;
+  const want = Buffer.from(sign(payload)), got = Buffer.from(mac);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
+  let p; try { p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")); } catch { return null; }
+  if (!p || !(p.exp > now)) return null;
+  const dev = (await readAuth()).devices.find((d) => d.id === p.d);
+  return dev ? { id: dev.id, name: dev.name } : null;
+}
+export function sessionCookie(token, secure) {
+  return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_HOURS * 3600}${secure ? "; Secure" : ""}`;
+}
+export const clearCookie = (secure) => `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure ? "; Secure" : ""}`;
+
+// ---- login -------------------------------------------------------------------------------------
+async function lockState(now) {
+  const f = await readDoc(FAILS, { n: 0, since: 0 });
+  if (now - f.since > LOCK.windowMin * 60_000) return { n: 0, since: now, locked: false };
+  return { ...f, locked: f.n >= LOCK.fails };
+}
+
+/** { ok, device? , locked?, none? } — checks a 6-digit code against every enrolled authenticator. */
+export async function login(code, now = nowMs()) {
+  const st = await lockState(now);
+  if (st.locked) return { ok: false, locked: true, retryMin: Math.ceil((st.since + LOCK.windowMin * 60_000 - now) / 60_000) };
+  const auth = await readAuth();
+  if (!auth.devices.length) return { ok: false, none: true };
+  for (const d of auth.devices) {
+    const secret = Buffer.from(openWith("upwork-totp", d.secret)?.s || "", "base64");
+    if (!secret.length) continue;
+    const step = verifyTotp(secret, code, { now, after: d.lastStep ?? -1 });
+    if (step !== null) {
+      d.lastStep = step; // the same code cannot be used twice
+      await writeDoc(AUTH, auth);
+      if (st.n) await dropDoc(FAILS);
+      return { ok: true, device: { id: d.id, name: d.name } };
+    }
+  }
+  await writeDoc(FAILS, { n: st.n + 1, since: st.since || now });
+  return { ok: false };
+}
+
+// ---- enrollment: emailed code -> QR / secret -> first code from the app ------------------------
+const codeHash = (code) => createHmac("sha256", key("enroll")).update(String(code)).digest("hex");
+
+/** Starts enrollment: returns the code to email (never sent to the browser) or an error. */
+export async function enrollStart(name, now = nowMs()) {
+  const auth = await readAuth();
+  if (auth.devices.length >= MAX_DEVICES) return { error: "full" };
+  const p = await readDoc(PENDING, null);
+  if (p && now - p.sentAt < 60_000) return { error: "wait" };
+  const code = String(randomInt(0, 1e8)).padStart(8, "0");
+  await writeDoc(PENDING, { phase: "code", name, hash: codeHash(code), sentAt: now, exp: now + CODE_MINUTES * 60_000, attempts: 0 });
+  return { code, name };
+}
+
+/** Checks the emailed code; on success creates the secret and returns it once for the QR. */
+export async function enrollVerify(code, now = nowMs()) {
+  const p = await readDoc(PENDING, null);
+  if (!p || p.phase !== "code" || now > p.exp) return { ok: false, expired: true };
+  if (p.attempts >= 5) return { ok: false, expired: true };
+  const a = Buffer.from(codeHash(String(code || "").replace(/\s/g, ""))), b = Buffer.from(p.hash);
+  if (!(a.length === b.length && timingSafeEqual(a, b))) {
+    p.attempts += 1;
+    if (p.attempts >= 5) await dropDoc(PENDING); else await writeDoc(PENDING, p);
+    return { ok: false };
+  }
+  const secret = newSecret();
+  await writeDoc(PENDING, { phase: "confirm", name: p.name, secret: sealWith("upwork-totp", { s: secret.toString("base64") }), exp: now + CONFIRM_MINUTES * 60_000, attempts: 0 });
+  return { ok: true, name: p.name, secret: base32(secret), uri: otpauthUri(secret, p.name) };
+}
+
+/** The first code from the new authenticator app activates it. */
+export async function enrollConfirm(code, now = nowMs()) {
+  const p = await readDoc(PENDING, null);
+  if (!p || p.phase !== "confirm" || now > p.exp) return { ok: false, expired: true };
+  if (p.attempts >= 8) { await dropDoc(PENDING); return { ok: false, expired: true }; }
+  const secret = Buffer.from(openWith("upwork-totp", p.secret)?.s || "", "base64");
+  const step = verifyTotp(secret, code, { now });
+  if (step === null) { p.attempts += 1; await writeDoc(PENDING, p); return { ok: false }; }
+  const auth = await readAuth();
+  if (auth.devices.length >= MAX_DEVICES) return { ok: false, error: "full" };
+  const device = { id: randomBytes(6).toString("hex"), name: p.name, secret: p.secret, addedAt: new Date(now).toISOString(), lastStep: step };
+  auth.devices.push(device);
+  await writeDoc(AUTH, auth);
+  await dropDoc(PENDING);
+  return { ok: true, device: { id: device.id, name: device.name } };
+}
+
+export async function removeDevice(id) {
+  const auth = await readAuth();
+  const next = auth.devices.filter((d) => d.id !== id);
+  if (next.length === auth.devices.length) return false;
+  auth.devices = next;
+  await writeDoc(AUTH, auth);
+  return true;
+}

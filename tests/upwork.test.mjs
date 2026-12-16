@@ -1,0 +1,157 @@
+// /upwork authenticator login: TOTP math, emailed enrollment code, sessions, replay and lockout.
+// Run: npm test
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+process.env.SMTP_HOST = "127.0.0.1";
+process.env.MAIL_FROM = "Aakash Remesh <hello@aakashremesh.com>";
+process.env.OWNER_EMAIL = "owner@example.com";
+process.env.BOOKING_SECRET = "test-secret-0123456789abcdef";
+process.env.UPWORK_SECRET = "upwork-test-secret-0123456789abcdef";
+
+const totp = await import("../api/_lib/totp.js");
+const store = await import("../api/_lib/store.js");
+const mail = await import("../api/_lib/mail.js");
+const A = await import("../api/_lib/upwork-auth.js");
+const { GET, POST } = await import("../api/upwork.js");
+
+A.useData({ accounts: [{ id: "x", name: "Test", role: "Freelancer" }] });
+let sent, mem, ipn = 0;
+mail.useTransport({ async sendMail(m) { sent.push(m); return { messageId: "x" }; } });
+beforeEach(() => { sent = []; mem = store.memoryStore(); store.useStore(mem); });
+
+const post = (body, cookie, ip) => POST(new Request("https://www.aakashremesh.com/api/upwork", {
+  method: "POST",
+  headers: { "content-type": "application/json", origin: "https://www.aakashremesh.com", "x-real-ip": ip || `10.7.0.${++ipn % 250}`, ...(cookie ? { cookie } : {}) },
+  body: JSON.stringify(body),
+}));
+const get = (cookie) => GET(new Request("https://www.aakashremesh.com/api/upwork", { headers: cookie ? { cookie } : {} }));
+const cookieOf = (res) => (res.headers.get("set-cookie") || "").split(";")[0];
+const emailedCode = () => /Code: (\d{4}) (\d{4})/.exec(sent.at(-1).text).slice(1).join("");
+
+// Enrolls one authenticator the way a person would; returns its secret and the session cookie.
+async function enroll(name = "Aakash") {
+  assert.equal((await post({ action: "enroll-start", name })).status, 200);
+  const v = await (await post({ action: "enroll-verify", code: emailedCode() })).json();
+  assert.ok(v.ok && v.secret && v.uri.startsWith("otpauth://totp/"));
+  const secret = totp.unbase32(v.secret);
+  const res = await post({ action: "enroll-confirm", code: totp.hotp(secret, totp.stepOf()) });
+  assert.equal(res.status, 200);
+  return { secret, cookie: cookieOf(res) };
+}
+
+test("TOTP matches the RFC 6238 test vector and base32 round-trips", () => {
+  const secret = Buffer.from("12345678901234567890");
+  assert.equal(totp.hotp(secret, Math.floor(59 / 30), 8), "94287082");
+  assert.equal(totp.hotp(secret, Math.floor(1111111109 / 30), 8), "07081804");
+  assert.equal(totp.base32(secret), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+  assert.deepEqual(totp.unbase32("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"), secret);
+  assert.equal(totp.verifyTotp(secret, "287082", { now: 59_000 }), 1);
+  assert.equal(totp.verifyTotp(secret, "287082", { now: 59_000, after: 1 }), null, "used step is refused");
+  assert.equal(totp.verifyTotp(secret, "287082", { now: 59_000 + 5 * 30_000 }), null, "far-future code is refused");
+});
+
+test("nothing is readable without a session", async () => {
+  assert.equal((await get()).status, 401);
+  assert.equal((await get("up_session=forged.value")).status, 401);
+});
+
+test("enrollment emails the code to the owner's Gmail, then a QR key, then the app's first code", async () => {
+  assert.equal((await post({ action: "enroll-start", name: "Shreeya" })).status, 200);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to.address, "aakashremesh415@gmail.com");
+  assert.match(sent[0].text, /Shreeya/);
+  assert.match(emailedCode(), /^\d{8}$/);
+  mem._map.delete("upwork/pending.json"); // clear the one-minute cooldown for the next enrollment
+  const { cookie } = await enroll("Aakash");
+  const r = await get(cookie);
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.data.accounts[0].name, "Test");
+  assert.deepEqual(j.devices.map((d) => d.name), ["Aakash"]);
+});
+
+test("a wrong emailed code is refused and five misses burn it", async () => {
+  await post({ action: "enroll-start", name: "Aakash" });
+  const good = emailedCode();
+  for (let i = 0; i < 5; i++) assert.equal((await post({ action: "enroll-verify", code: "00000000" })).status, 401);
+  assert.equal((await post({ action: "enroll-verify", code: good })).status, 410, "burned after five misses");
+});
+
+test("the emailed code expires and a second request is rate-limited", async () => {
+  await post({ action: "enroll-start", name: "Aakash" });
+  assert.equal((await post({ action: "enroll-start", name: "Aakash" })).status, 429);
+  const r = await A.enrollVerify(emailedCode(), Date.now() + 11 * 60_000);
+  assert.equal(r.expired, true);
+});
+
+test("the first code from the app must be right to activate", async () => {
+  await post({ action: "enroll-start", name: "Aakash" });
+  await post({ action: "enroll-verify", code: emailedCode() });
+  assert.equal((await post({ action: "enroll-confirm", code: "000000" })).status, 401);
+  assert.deepEqual(await A.listDevices(), []);
+});
+
+test("login works for any enrolled authenticator, once per code, and sets a session", async () => {
+  const a = await enroll("Aakash");
+  mem._map.delete("upwork/pending.json");
+  // second authenticator (Shreeya) enrolled a minute later
+  await post({ action: "enroll-start", name: "Shreeya" }).then(() => {});
+  const p = JSON.parse(mem._map.get("upwork/pending.json")); p.sentAt -= 120_000; mem._map.set("upwork/pending.json", JSON.stringify(p));
+  assert.equal((await post({ action: "enroll-start", name: "Shreeya" })).status, 200);
+  const v = await (await post({ action: "enroll-verify", code: emailedCode() })).json();
+  const s2 = totp.unbase32(v.secret);
+  // confirming consumed step N; next step is a fresh code
+  const step = totp.stepOf() + 1;
+  const ok2 = await A.enrollConfirm(totp.hotp(s2, step), Date.now() + 30_000);
+  assert.equal(ok2.ok, true);
+  assert.equal((await A.listDevices()).length, 2);
+
+  const later = Date.now() + 90_000;
+  const code = totp.hotp(a.secret, totp.stepOf(later));
+  const r = await A.login(code, later);
+  assert.equal(r.ok, true);
+  assert.equal((await A.login(code, later)).ok, false, "same code cannot be used twice");
+  const r2 = await A.login(totp.hotp(s2, totp.stepOf(later + 60_000)), later + 60_000);
+  assert.equal(r2.ok, true, "the second authenticator works too");
+  assert.equal(r2.device.name, "Shreeya");
+});
+
+test("eight wrong codes lock logins for a while, even with the right code", async () => {
+  const a = await enroll();
+  for (let i = 0; i < 8; i++) assert.equal((await post({ action: "login", code: "000000" })).status, 401);
+  const res = await post({ action: "login", code: totp.hotp(a.secret, totp.stepOf() + 1) });
+  assert.equal(res.status, 429);
+});
+
+test("login with no authenticator enrolled says setup is needed", async () => {
+  const r = await post({ action: "login", code: "123456" });
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).needsSetup, true);
+});
+
+test("removing an authenticator ends its sessions", async () => {
+  const a = await enroll("Aakash");
+  assert.equal((await get(a.cookie)).status, 200);
+  const id = (await A.listDevices())[0].id;
+  assert.equal((await post({ action: "remove", id })).status, 401, "needs a session");
+  const res = await post({ action: "remove", id }, a.cookie);
+  assert.equal(res.status, 200);
+  assert.equal((await get(a.cookie)).status, 401);
+});
+
+test("a tampered or expired session cookie is refused", async () => {
+  const a = await enroll();
+  const [payload, mac] = a.cookie.split("=")[1].split(".");
+  assert.equal((await get(`up_session=${payload}.${mac.slice(0, -2)}xx`)).status, 401);
+  const old = A.makeSession("nope", Date.now() - 13 * 3600_000);
+  assert.equal((await get(`up_session=${old}`)).status, 401);
+});
+
+test("secrets never appear in storage in the clear, and cross-site posts are refused", async () => {
+  const a = await enroll();
+  const stored = mem._map.get("upwork/auth.json");
+  assert.ok(!stored.includes(totp.base32(a.secret)) && !stored.includes(a.secret.toString("base64")));
+  const r = await POST(new Request("https://www.aakashremesh.com/api/upwork", { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: "{}" }));
+  assert.equal(r.status, 403);
+});

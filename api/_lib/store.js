@@ -70,6 +70,9 @@ async function store() {
   return override || vercelStore();
 }
 
+/** The raw key/value surface (keys, create, put, read, remove) for other features, e.g. /upwork. */
+export const rawStore = store;
+
 const startOf = (pathname, prefix) => new Date(pathname.slice(prefix.length).replace(/\.json$/, ""));
 const cellKeys = (booking) =>
   cellStarts(new Date(booking.start), booking.durationMin || BOOKING.durationMin).map((d) => `${SLOTS}${d.toISOString()}.json`);
