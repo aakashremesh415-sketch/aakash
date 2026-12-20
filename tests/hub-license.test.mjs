@@ -9,6 +9,7 @@ process.env.OWNER_EMAIL = "owner@example.com";
 process.env.BOOKING_SECRET = "test-secret-0123456789abcdef";
 process.env.UPWORK_SECRET = "upwork-test-secret-0123456789abcdef";
 
+const { softAuthenticator } = await import("./helpers/softauth.mjs");
 const totp = await import("../api/_lib/totp.js");
 const store = await import("../api/_lib/store.js");
 const mail = await import("../api/_lib/mail.js");
@@ -29,12 +30,17 @@ const lic = (body, cookie, ip) => LIC_POST(req("/api/hub-license", body, { ...(c
 const cookieOf = (res) => (res.headers.get("set-cookie") || "").split(";")[0];
 const emailedCode = () => /Code: (\d{4}) (\d{4})/.exec(sent.at(-1).text).slice(1).join("");
 
-async function signIn() { // enrolls an authenticator the way a person would; returns the session cookie
+async function signIn(dev = softAuthenticator("aakashremesh.com", ORIGIN)) { // adds a passkey the way a person would and returns its session cookie
   await up({ action: "enroll-start", name: "Aakash" });
   await up({ action: "enroll-verify", code: emailedCode() });
+  const o = await (await up({ action: "enroll-passkey-options" })).json();
+  return cookieOf(await up({ action: "enroll-passkey-finish", response: dev.register(o.options) }));
+}
+async function authenticatorCookie() {
+  await up({ action: "enroll-start", name: "Shreeya" });
+  await up({ action: "enroll-verify", code: emailedCode() });
   const t = await (await up({ action: "enroll-totp" })).json();
-  const res = await up({ action: "enroll-confirm", code: totp.hotp(totp.unbase32(t.secret), totp.stepOf()) });
-  return cookieOf(res);
+  return cookieOf(await up({ action: "enroll-confirm", code: totp.hotp(totp.unbase32(t.secret), totp.stepOf()) }));
 }
 const DEV = "a1b2c3d4-e5f6-4a7b-8c9d-0123456789ab";
 const makeLicence = async (cookie, extra = {}) => (await lic({ action: "admin-create", name: "Shreeya", email: "s@example.com", ...extra }, cookie)).json();
@@ -46,9 +52,16 @@ async function approvedToken(cookie, extra) {
   return { made, token: r.token };
 }
 
-test("licence admin actions need the dashboard sign-in", async () => {
+test("licence admin actions need a passkey sign-in; an authenticator-app session is refused", async () => {
   assert.equal((await lic({ action: "admin-list" })).status, 401);
   assert.equal((await lic({ action: "admin-create", name: "x" })).status, 401);
+  const app = await authenticatorCookie();
+  const r = await lic({ action: "admin-list" }, app);
+  assert.equal(r.status, 403);
+  assert.equal((await r.json()).needsPasskey, true);
+  assert.equal((await lic({ action: "admin-create", name: "x" }, app)).status, 403);
+  const pk = await signIn();
+  assert.equal((await lic({ action: "admin-list" }, pk)).status, 200);
 });
 
 test("a new PC waits for approval, the owner is emailed, every IP is logged, approval releases a token", async () => {

@@ -32,7 +32,10 @@ export async function POST(req) {
 
   // owner actions
   if (!sameOrigin(req)) return json(403, { ok: false, error: "Forbidden." });
-  if (!(await A.sessionDevice(req))) return json(401, { ok: false, error: "Sign in first." });
+  // The licences page opens only with a passkey: an authenticator-app session is not enough here.
+  const dev = await A.sessionDevice(req);
+  if (!dev) return json(401, { ok: false, error: "Unlock with your passkey first." });
+  if (!dev.passkey) return json(403, { ok: false, needsPasskey: true, error: "This page needs your passkey. Sign in with a passkey, or add one first." });
   if (body.action === "admin-list") return json(200, { ok: true, licences: await L.listLicences() });
   if (body.action === "admin-create") {
     const name = clean(body.name, 60);

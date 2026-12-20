@@ -20,8 +20,11 @@
     </header>
 
     <section id="signin" class="lic__card" hidden>
-      <p>Sign in to the dashboard first, then come back to this page.</p>
-      <p><a class="btn" href="/upwork">Go to sign-in</a></p>
+      <h2>Unlock with your passkey</h2>
+      <p class="muted">This page holds licence keys and IP addresses, so it opens only with a passkey.</p>
+      <p><button class="btn" id="pk-login" type="button">Unlock with passkey</button></p>
+      <p class="status" id="s-lock" role="status" aria-live="polite"></p>
+      <p class="muted small">No passkey yet? <a href="/upwork/setup">Add one</a> (a code is emailed to Aakash).</p>
     </section>
 
     <div id="app" hidden>
@@ -53,6 +56,7 @@
       <p class="status" id="s-main" role="status" aria-live="polite"></p>
     </div>
   </main>
+  <script src="/upwork/pk.js"></script>
   <script src="/upwork/licences.js"></script>
 </body>
 </html>

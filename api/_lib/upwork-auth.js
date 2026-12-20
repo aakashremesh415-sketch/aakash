@@ -141,7 +141,7 @@ export async function sessionDevice(req, now = nowMs()) {
   let p; try { p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")); } catch { return null; }
   if (!p || !(p.exp > now)) return null;
   const dev = (await readAuth()).devices.find((d) => d.id === p.d);
-  return dev ? { id: dev.id, name: dev.name } : null;
+  return dev ? { id: dev.id, name: dev.name, passkey: !!dev.credentialId } : null;
 }
 export function sessionCookie(token, secure) {
   return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_HOURS * 3600}${secure ? "; Secure" : ""}`;

@@ -59,7 +59,7 @@
 
   async function refresh() {
     const r = await api({ action: "admin-list" });
-    if (r.http === 401) { $("#signin").hidden = false; $("#app").hidden = true; return; }
+    if (r.http === 401 || r.http === 403) { $("#signin").hidden = false; $("#app").hidden = true; if (r.http === 403) say("#s-lock", r.error); return; }
     $("#signin").hidden = true; $("#app").hidden = false;
     render(r.licences || []);
   }
@@ -72,6 +72,19 @@
     await refresh();
   });
   $("#copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#made-key").textContent); say("#s-new", "Copied."); } catch { say("#s-new", "Select the key and copy it."); } });
+  const site = async (action, extra = {}) => { const r = await fetch("/api/upwork", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) }); let b = {}; try { b = await r.json(); } catch {} return b; };
+  $("#pk-login").addEventListener("click", async () => {
+    const btn = $("#pk-login"); say("#s-lock", "");
+    if (!window.PK || !PK.supported()) { say("#s-lock", "This browser cannot use passkeys."); return; }
+    btn.disabled = true;
+    try {
+      const o = await site("login-passkey-options");
+      if (!o.ok) { say("#s-lock", o.error || "Could not start sign-in."); return; }
+      const f = await site("login-passkey-finish", { challengeId: o.challengeId, response: await PK.get(o.options) });
+      if (!f.ok) { say("#s-lock", f.error || "Sign-in failed."); return; }
+      await refresh();
+    } catch (e) { say("#s-lock", PK.message(e)); } finally { btn.disabled = false; }
+  });
   refresh();
   setInterval(refresh, 60000);
 })();
