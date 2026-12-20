@@ -242,3 +242,16 @@ If this was not you or Shreeya, ignore this email: nothing is added without the 
       `<p style="margin:16px 0 0;color:#5d616b;font-size:14px">If this was not you or Shreeya, ignore this email. Nothing is added without the code.</p>`),
   });
 }
+
+/** Tells the owner a PC is waiting for approval to use Upwork Hub. */
+export async function sendHubLicenceRequest({ to, licence, computer, ip, at = new Date() }) {
+  const t = await transport();
+  return t.sendMail({
+    from: fromAddress(),
+    to: { name: MAIL.ownerName, address: to },
+    subject: `Upwork Hub: ${licence} wants to use a new PC`,
+    text: `A new PC is waiting for your approval.\n\nLicence: ${licence}\nComputer: ${computer || "unknown"}\nIP: ${ip}\nAt: ${at.toISOString()}\n\nApprove or deny it at https://www.aakashremesh.com/upwork/licences`,
+    html: layout("New PC waiting for approval", table([row("Licence", licence), row("Computer", computer || "unknown"), row("IP", ip), row("At", at.toISOString())]) +
+      `<p style="margin:16px 0 0;font-size:15px"><a href="https://www.aakashremesh.com/upwork/licences">Approve or deny it</a></p>`),
+  });
+}

@@ -1,0 +1,24 @@
+.lic { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 16px; }
+.lic__head { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
+.lic__card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.lic__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+.lic__form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.lic input { font: inherit; padding: 9px 10px; border: 1px solid var(--field); border-radius: 8px; background: var(--bg); color: var(--ink); min-width: 0; }
+.lic__made { margin-top: 12px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; }
+.lic code { font: 600 17px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .04em; user-select: all; }
+.badge { display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 99px; background: var(--accent); color: var(--bg); font-size: 12px; text-align: center; vertical-align: middle; }
+.lic__row { border-top: 1px solid var(--line); padding: 12px 0; display: grid; gap: 8px; }
+.lic__row:first-child { border-top: 0; }
+.lic__top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
+.lic__top b { font-size: 16px; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.tag--ok { color: var(--ok); border-color: var(--ok); }
+.tag--bad { color: var(--err); border-color: var(--err); }
+.tag--wait { color: var(--accent); border-color: var(--accent); }
+.lic__dev { margin-left: 12px; padding-left: 12px; border-left: 2px solid var(--line); display: grid; gap: 4px; font-size: 14px; }
+.lic__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lic .btn--sm { padding: 5px 12px; font-size: 13px; }
+.btn--ghost { background: transparent; color: var(--ink); border: 1px solid var(--field); }
+.btn--bad { background: transparent; color: var(--err); border: 1px solid var(--err); }
+.lic details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.lic details ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }

@@ -61,9 +61,38 @@ export async function loadData() {
   } catch { /* fall back to the bundled snapshot */ }
   return openWith("upwork-data", encryptedData.data);
 }
-/** Stores a report published by Upwork Hub (encrypted with the server secret). */
+/** Stores a report published by Upwork Hub, merged into what is already there (encrypted with the server secret).
+ *  Several PCs publish: each account keeps whichever copy was read last, and a balance-only copy never replaces a synced one.
+ *  The previous report is kept once as upwork/data.prev.json so a bad publish can be rolled back. */
 export async function saveData(report) {
-  await (await rawStore()).put(DATA, JSON.stringify({ v: 1, at: new Date().toISOString(), data: sealWith("upwork-data", report) }));
+  const store = await rawStore();
+  let current = null;
+  try { const t = await store.read(DATA); current = t ? { raw: t, data: openWith("upwork-data", JSON.parse(t).data) } : null; } catch { /* nothing usable stored yet */ }
+  if (current && current.raw) { try { await store.put(PREV, current.raw); } catch { /* backup is best effort */ } }
+  const merged = mergeReports(current && current.data, report);
+  await store.put(DATA, JSON.stringify({ v: 1, at: new Date().toISOString(), data: sealWith("upwork-data", merged) }));
+  return merged;
+}
+const PREV = "upwork/data.prev.json";
+const nameKey = (n) => String(n || "").trim().toLowerCase().replace(/\s+/g, " ");
+const slug = (n) => nameKey(n).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "account";
+const stamp = (a) => Date.parse(a.synced_at || (a.snapshot && a.snapshot.as_of) || "") || 0;
+/** Per account (matched by name, since each PC numbers its accounts itself): synced beats balance-only, then the newer read wins. */
+export function mergeReports(current, incoming) {
+  const old = current && Array.isArray(current.accounts) ? current.accounts : [];
+  const byName = new Map();
+  for (const a of old) byName.set(nameKey(a.name), a);
+  const order = old.map((a) => nameKey(a.name));
+  for (const b of incoming.accounts) {
+    const k = nameKey(b.name), a = byName.get(k);
+    if (!a) { byName.set(k, b); order.push(k); continue; }
+    const aS = !!a.synced, bS = !!b.synced;
+    const incomingWins = bS !== aS ? bS : stamp(b) >= stamp(a);
+    byName.set(k, incomingWins ? b : a);
+  }
+  const accounts = order.map((k) => ({ ...byName.get(k), id: slug(byName.get(k).name) }));
+  const days = accounts.flatMap((a) => (a.ledger || []).map((r) => r.day)).sort();
+  return { ...incoming, accounts, connects_from: days.length ? days[0] : incoming.connects_from, connects_to: !current || incoming.connects_to > (current.connects_to || "") ? incoming.connects_to : current.connects_to };
 }
 /** True when the request carries the publishing key (set in Vercel as UPWORK_INGEST_KEY, and in Upwork Hub). */
 export function ingestKeyOk(given) {

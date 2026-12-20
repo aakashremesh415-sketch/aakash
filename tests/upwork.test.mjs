@@ -294,3 +294,42 @@ test("passkey sign-in with no passkey enrolled says so; failed passkeys count to
   for (let i = 0; i < 8; i++) assert.equal((await signIn(stranger)).res.status, 401);
   assert.equal((await post({ action: "login-passkey-options" })).status, 429);
 });
+
+// ---- two PCs publish: the report is merged per account, never replaced ----
+const acct = (name, id, synced, at, extra = {}) => ({ id, name, role: "Freelancer", synced, synced_at: at, ledger: [], proposals: [], earnings: [], purchases: [], snapshot: { as_of: at }, ...extra });
+const rep = (accounts, gen = "2026-12-20T10:00:00Z") => ({ generated: gen, connects_from: "2026-10-28", connects_to: "2026-12-20", accounts });
+const pull = (key = process.env.UPWORK_INGEST_KEY) => GET(new Request("https://www.aakashremesh.com/api/upwork", { headers: { "x-ingest-key": key, "x-real-ip": `10.9.0.${++ipn % 250}` } }));
+
+test("a second PC's balance-only copy never replaces an account the first PC synced", async () => {
+  mem._map.delete("upwork/data.json"); A.useData(null);
+  try {
+    const earn = [{ key: "2026-12", from: "2026-12-01", to: "2026-12-31", billed: 100 }];
+    assert.equal((await publish(rep([acct("Aakash Remesh", "a1", true, "2026-12-20T08:00:00Z", { earnings: earn }), acct("Shreeya", "a2", false, "2026-12-20T07:00:00Z")]))).status, 200);
+    // Shreeya's PC: knows only her account as synced, others are balances only (and numbers them differently)
+    assert.equal((await publish(rep([acct("aakash  remesh", "z9", false, "2026-12-20T09:30:00Z"), acct("Shreeya", "z1", true, "2026-12-20T09:00:00Z", { earnings: earn })]))).status, 200);
+    const d = (await (await pull()).json()).data;
+    assert.equal(d.accounts.length, 2, "same account is not duplicated");
+    const a = d.accounts.find((x) => x.name === "Aakash Remesh"), s = d.accounts.find((x) => x.name === "Shreeya");
+    assert.equal(a.synced, true); assert.equal(a.earnings.length, 1, "Aakash's synced data survived");
+    assert.equal(s.synced, true, "Shreeya's fresh read replaced the balance-only copy");
+    assert.deepEqual(d.accounts.map((x) => x.id), ["aakash-remesh", "shreeya"], "ids are the same on every PC");
+  } finally { A.useData({ accounts: [{ id: "x", name: "Test", role: "Freelancer" }] }); }
+});
+
+test("when both PCs synced the same account, the newer read wins, in either order", async () => {
+  mem._map.delete("upwork/data.json"); A.useData(null);
+  try {
+    const mk = (at, n) => acct("Sanskar", "s", true, at, { proposals: Array.from({ length: n }, (_, i) => ({ id: i })) });
+    await publish(rep([mk("2026-12-20T10:00:00Z", 5)]));
+    await publish(rep([mk("2026-12-20T06:00:00Z", 2)]));   // older read arrives later (laptop was offline)
+    assert.equal((await (await pull()).json()).data.accounts[0].proposals.length, 5);
+    await publish(rep([mk("2026-12-20T11:00:00Z", 7)]));
+    assert.equal((await (await pull()).json()).data.accounts[0].proposals.length, 7);
+    assert.ok(mem._map.has("upwork/data.prev.json"), "the previous report is kept for rollback");
+  } finally { A.useData({ accounts: [{ id: "x", name: "Test", role: "Freelancer" }] }); }
+});
+
+test("reading the merged report needs the publishing key", async () => {
+  assert.equal((await pull("wrong-key-0123456789abcdef01234")).status, 401);
+  assert.equal((await get()).status, 401, "still needs a session without the key header");
+});

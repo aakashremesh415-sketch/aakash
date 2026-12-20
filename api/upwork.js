@@ -12,12 +12,28 @@ import { mailConfigured } from "./_lib/config.js";
 import { sendUpworkEnrollmentCode } from "./_lib/mail.js";
 import { clean, clientIp, json, limited, readJson, sameOrigin } from "./_lib/http.js";
 import * as A from "./_lib/upwork-auth.js";
+import * as L from "./_lib/hub-license.js";
+
+/** A Hub PC proves itself with its licence token (preferred) or the shared publishing key (older versions). */
+async function hubAllowed(req, ip) {
+  const lic = req.headers.get("x-license");
+  if (lic !== null) return (await L.verify(lic, ip)).ok;
+  return A.ingestKeyOk(req.headers.get("x-ingest-key"));
+}
+const isHub = (req) => req.headers.get("x-license") !== null || req.headers.get("x-ingest-key") !== null;
 
 const secureReq = (req) => new URL(req.url).protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
 const withCookie = (res, cookie) => { res.headers.append("Set-Cookie", cookie); return res; };
 
 export async function GET(req) {
   if (!A.configured()) return json(503, { ok: false, error: "The dashboard is not set up yet." });
+  // Upwork Hub reads the merged report back with its publishing key, so every PC shows every account.
+  if (isHub(req)) {
+    if (limited("upwork-pull", clientIp(req), 60)) return json(429, { ok: false, error: "Too many requests." });
+    if (!(await hubAllowed(req, clientIp(req)))) return json(401, { ok: false, error: "Not allowed." });
+    const d = await A.loadData();
+    return d ? json(200, { ok: true, data: d }) : json(500, { ok: false, error: "The report data could not be read." });
+  }
   const dev = await A.sessionDevice(req);
   if (!dev) return json(401, { ok: false });
   const data = await A.loadData();
@@ -27,14 +43,14 @@ export async function GET(req) {
 
 async function ingest(req, ip) {
   if (limited("upwork-ingest", ip, 20)) return json(429, { ok: false, error: "Too many requests." });
-  if (!A.ingestKeyOk(req.headers.get("x-ingest-key"))) return json(401, { ok: false, error: "Not allowed." });
+  if (!(await hubAllowed(req, ip))) return json(401, { ok: false, error: "Not allowed." });
   const text = await req.text();
   if (text.length > 4_000_000) return json(413, { ok: false, error: "Report too large." });
   let report;
   try { report = JSON.parse(text); } catch { return json(400, { ok: false, error: "Invalid JSON." }); }
   if (!A.validReport(report)) return json(400, { ok: false, error: "That does not look like a report." });
-  await A.saveData(report);
-  return json(200, { ok: true, accounts: report.accounts.length, bytes: text.length });
+  const merged = await A.saveData(report);
+  return json(200, { ok: true, accounts: merged.accounts.length, bytes: text.length });
 }
 
 export async function POST(req) {
@@ -42,7 +58,7 @@ export async function POST(req) {
   if (!A.configured()) return json(503, { ok: false, error: "The dashboard is not set up yet." });
   const ip = clientIp(req);
   // Upwork Hub publishes a fresh report here every few hours (header key, not a browser session).
-  if (req.headers.get("x-ingest-key") !== null) return ingest(req, ip);
+  if (isHub(req)) return ingest(req, ip);
   if (limited("upwork", ip, 30)) return json(429, { ok: false, error: "Too many requests. Try again in a few minutes." });
   const { body, error } = await readJson(req);
   if (error) return error;
