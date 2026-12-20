@@ -18,7 +18,8 @@ export async function GET(req) {
   if (!A.configured()) return json(503, { ok: false });
   const v = await L.verify(req.headers.get("x-license") || "", ip);
   if (!v.ok) return json(401, { ok: false, error: v.error || "Not licensed." });
-  const token = process.env.GH_RELEASES_TOKEN || "";
+  // Strip anything that is not part of a token (a pasted token can carry a hidden byte-order mark or a newline).
+  const token = (process.env.GH_RELEASES_TOKEN || "").replace(/[^A-Za-z0-9_]/g, "");
   if (!token) return json(503, { ok: false, error: "Updates are not set up yet." });
   const file = new URL(req.url).searchParams.get("f") || "";
   if (!/^[A-Za-z0-9._-]{1,120}$/.test(file)) return json(400, { ok: false, error: "Bad file name." });

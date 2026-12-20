@@ -154,3 +154,20 @@ test("updates are served only to a licensed PC; the GitHub token stays on the se
   assert.ok(!seen.some(([u, a]) => u.includes("blob.example") && a), "the signed download link is fetched without credentials");
   delete process.env.GH_RELEASES_TOKEN;
 });
+
+test("a GitHub token pasted with a hidden BOM or newline still works", async () => {
+  const cookie = await signIn();
+  const { token } = await approvedToken(cookie);
+  const seen = [];
+  UPD.useGithub(async (url, opt = {}) => {
+    seen.push(opt.headers && opt.headers.authorization);
+    if (url.endsWith("/releases/latest")) return new Response(JSON.stringify({ assets: [{ name: "latest.yml", id: 1 }] }), { status: 200 });
+    if (url.endsWith("/assets/1")) return new Response(null, { status: 302, headers: { location: "https://blob.example/y" } });
+    return new Response("version: 1.0.0\n", { status: 200 });
+  });
+  process.env.GH_RELEASES_TOKEN = "﻿github_pat_ABC123\r\n";
+  const r = await UPD.GET(new Request(`${ORIGIN}/hub-update/latest.yml?f=latest.yml`, { headers: { "x-license": token, "x-real-ip": "10.3.0.1" } }));
+  assert.equal(r.status, 200);
+  assert.ok(seen.includes("Bearer github_pat_ABC123"), "header carries the clean token");
+  delete process.env.GH_RELEASES_TOKEN;
+});
