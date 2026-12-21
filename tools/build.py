@@ -279,7 +279,7 @@ SITEMAP = [
 import shutil
 
 OUT = ROOT / "public"
-PUBLISH = ["507185732f25fc5fcca8051716304648.txt", "index.html", "404.html", "cancel.html", "privacy.html", "llms.txt", "robots.txt", "sitemap.xml", "blog", "upwork", "favicon.ico", "assets", ".well-known"]
+PUBLISH = ["507185732f25fc5fcca8051716304648.txt", "index.html", "404.html", "cancel.html", "privacy.html", "llms.txt", "robots.txt", "sitemap.xml", "blog", "upwork", "favicon.ico", "assets", ".well-known", "apk"]
 if OUT.exists():
     shutil.rmtree(OUT)
 OUT.mkdir()
