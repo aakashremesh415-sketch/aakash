@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <title>Upwork Hub licences</title>
+  <title>Upwork Hub access</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="stylesheet" href="/upwork/upwork.css">
   <link rel="stylesheet" href="/upwork/licences.css">
@@ -15,13 +15,13 @@
 <body>
   <main class="lic">
     <header class="lic__head">
-      <div><p class="eyebrow">Private</p><h1>Upwork Hub licences</h1></div>
+      <div><p class="eyebrow">Private</p><h1>Upwork Hub access</h1></div>
       <a class="muted small" href="/upwork">Dashboard</a>
     </header>
 
     <section id="signin" class="lic__card" hidden>
       <h2>Unlock with your passkey</h2>
-      <p class="muted">This page holds licence keys and IP addresses, so it opens only with a passkey.</p>
+      <p class="muted">This page lists the PCs using Upwork Hub with their IP addresses, and lets you disable any of them. It, opens only with a passkey.</p>
       <p><button class="btn" id="pk-login" type="button">Unlock with passkey</button></p>
       <p class="status" id="s-lock" role="status" aria-live="polite"></p>
       <p class="muted small">No passkey yet? <a href="/upwork/setup">Add one</a> (a code is emailed to Aakash).</p>
@@ -29,28 +29,12 @@
 
     <div id="app" hidden>
       <section class="lic__card">
-        <h2>New licence</h2>
-        <form id="new" class="lic__form" autocomplete="off">
-          <label>Name<input id="n-name" type="text" maxlength="60" required placeholder="Shreeya Mundade"></label>
-          <label>Email (optional)<input id="n-email" type="email" maxlength="120" placeholder="name@example.com"></label>
-          <label>Months<input id="n-months" type="number" min="1" max="60" value="12"></label>
-          <label>PCs allowed<input id="n-max" type="number" min="1" max="10" value="2"></label>
-          <button class="btn" type="submit">Create licence</button>
-        </form>
-        <div id="made" class="lic__made" hidden>
-          <p class="muted small">Copy this key now. It is shown once and only its hash is stored.</p>
-          <p><code id="made-key"></code> <button class="btn btn--ghost" id="copy" type="button">Copy</button></p>
-        </div>
-        <p class="status" id="s-new" role="status" aria-live="polite"></p>
-      </section>
-
-      <section class="lic__card">
         <h2>Waiting for approval <span class="badge" id="pend-n">0</span></h2>
         <div id="pending"></div>
       </section>
 
       <section class="lic__card">
-        <h2>All licences</h2>
+        <h2>PCs using Upwork Hub</h2><p class="muted small">New PCs join by themselves. Disable one and its app stops working within about 15 minutes (the app checks in that often, and records its IP address each time it changes).</p>
         <div id="list"></div>
       </section>
       <p class="status" id="s-main" role="status" aria-live="polite"></p>

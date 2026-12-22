@@ -1,4 +1,4 @@
-// Upwork Hub licences: key, manual approval of each PC, IP log, renewal, revoke, licence-gated updates.
+// Upwork Hub access: open registration, IP log, disable/enable per PC, plus the older licence-key tests, access-gated updates.
 // Run: npm test
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -170,4 +170,30 @@ test("a GitHub token pasted with a hidden BOM or newline still works", async () 
   assert.equal(r.status, 200);
   assert.ok(seen.includes("Bearer github_pat_ABC123"), "header carries the clean token");
   delete process.env.GH_RELEASES_TOKEN;
+});
+
+test("open access: a PC registers itself with the app code, its IPs are logged, the owner can disable and re-enable it", async () => {
+  process.env.UPWORK_INGEST_KEY = "ingest-test-key-0123456789abcdefghij";
+  const dev = "d".repeat(32);
+  assert.equal((await lic({ action: "enroll", code: "wrong", deviceId: dev, computer: "PC-1" })).status, 403, "a copy without the right code is refused");
+  const r1 = await (await lic({ action: "enroll", code: process.env.UPWORK_INGEST_KEY, deviceId: dev, computer: "PC-1" }, null, "10.9.0.1")).json();
+  assert.ok(r1.ok && r1.token, "a new PC is allowed straight away");
+  const c = await (await lic({ action: "check", token: r1.token }, null, "10.9.0.2")).json();
+  assert.ok(c.ok, "the token renews");
+
+  const cookie = await signIn();
+  const list = async () => (await (await lic({ action: "admin-list" }, cookie)).json()).licences;
+  let open = (await list()).find((l) => l.id === "open-access");
+  const d = open.devices[0];
+  assert.deepEqual(d.ips.map((i) => i.ip).sort(), ["10.9.0.1", "10.9.0.2"], "every IP is logged");
+
+  await lic({ action: "admin-op", licenceId: "open-access", deviceId: d.id, op: "deny" }, cookie);
+  const off = await lic({ action: "check", token: c.token }, null, "10.9.0.2");
+  assert.equal(off.status, 403);
+  assert.match((await off.json()).error, /disabled by the owner/);
+  const again = await lic({ action: "enroll", code: process.env.UPWORK_INGEST_KEY, deviceId: dev, computer: "PC-1" });
+  assert.equal(again.status, 403, "a disabled PC cannot register again");
+
+  await lic({ action: "admin-op", licenceId: "open-access", deviceId: d.id, op: "approve" }, cookie);
+  assert.ok((await (await lic({ action: "enroll", code: process.env.UPWORK_INGEST_KEY, deviceId: dev, computer: "PC-1" })).json()).ok, "enabled again");
 });

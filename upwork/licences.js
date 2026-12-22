@@ -18,7 +18,7 @@
   function deviceBlock(lic, d, withActions) {
     const box = el("div", "lic__dev");
     const top = el("div", "lic__top");
-    top.append(el("b", "", d.computer || "Unknown PC"), el("span", `tag ${d.status === "approved" ? "tag--ok" : d.status === "denied" ? "tag--bad" : "tag--wait"}`, d.status === "pending" ? "waiting for approval" : d.status));
+    top.append(el("b", "", d.computer || "Unknown PC"), el("span", `tag ${d.status === "approved" ? "tag--ok" : d.status === "denied" ? "tag--bad" : "tag--wait"}`, d.status === "pending" ? "waiting for approval" : d.status === "denied" ? "disabled" : "enabled"));
     box.append(top, el("div", "muted", `IP ${d.lastIp || "?"} · first seen ${when(d.firstSeen)} · last seen ${when(d.lastSeen)} (${ago(d.lastSeen)})`));
     if ((d.ips || []).length) {
       const det = el("details"); det.append(el("summary", "", `${d.ips.length} IP address${d.ips.length > 1 ? "es" : ""} seen`));
@@ -26,9 +26,10 @@
     }
     if (withActions) {
       const a = el("div", "lic__acts");
-      if (d.status !== "approved") a.append(button("Approve", "", () => op(lic.id, d.id, "approve")));
+      if (d.status === "approved") a.append(button("Disable app", "btn--bad", () => op(lic.id, d.id, "deny")));
+      else a.append(button(d.status === "denied" ? "Enable app" : "Approve", "", () => op(lic.id, d.id, "approve")));
       if (d.status === "pending") a.append(button("Deny", "btn--bad", () => op(lic.id, d.id, "deny")));
-      if (d.status !== "pending") a.append(button("Remove PC", "btn--ghost", () => op(lic.id, d.id, "remove")));
+      if (d.status !== "pending") a.append(button("Forget PC", "btn--ghost", () => op(lic.id, d.id, "remove")));
       box.append(a);
     }
     return box;
@@ -42,8 +43,14 @@
     }
     if (!n) pend.append(el("p", "muted", "Nothing waiting."));
     $("#pend-n").textContent = String(n);
-    if (!list.length) all.append(el("p", "muted", "No licences yet."));
+    if (!list.length) all.append(el("p", "muted", "No PCs yet. A PC appears here the first time the app starts."));
     for (const lic of list) {
+      if (lic.id === "open-access") {
+        const row = el("div", "lic__row");
+        if (!lic.devices.length) row.append(el("p", "muted", "No PCs yet."));
+        for (const d of lic.devices) row.append(deviceBlock(lic, d, true));
+        all.append(row); continue;
+      }
       const expired = lic.expiresAt < Date.now(), row = el("div", "lic__row"), top = el("div", "lic__top");
       top.append(el("b", "", lic.name), el("span", `tag ${lic.revoked || expired ? "tag--bad" : "tag--ok"}`, lic.revoked ? "revoked" : expired ? "expired" : "active"),
         el("span", "muted", `key …${lic.hint} · ${lic.devices.length}/${lic.maxDevices} PCs · ${expired ? "expired" : "expires"} ${day(lic.expiresAt)}${lic.email ? " · " + lic.email : ""}`));
@@ -64,14 +71,6 @@
     render(r.licences || []);
   }
 
-  $("#new").addEventListener("submit", async (e) => {
-    e.preventDefault(); say("#s-new", "");
-    const r = await api({ action: "admin-create", name: $("#n-name").value, email: $("#n-email").value, months: +$("#n-months").value, maxDevices: +$("#n-max").value });
-    if (!r.ok) { say("#s-new", r.error || "Something went wrong."); return; }
-    $("#made-key").textContent = r.key; $("#made").hidden = false; $("#new").reset(); $("#n-months").value = 12; $("#n-max").value = 2;
-    await refresh();
-  });
-  $("#copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#made-key").textContent); say("#s-new", "Copied."); } catch { say("#s-new", "Select the key and copy it."); } });
   const site = async (action, extra = {}) => { const r = await fetch("/api/upwork", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) }); let b = {}; try { b = await r.json(); } catch {} return b; };
   $("#pk-login").addEventListener("click", async () => {
     const btn = $("#pk-login"); say("#s-lock", "");

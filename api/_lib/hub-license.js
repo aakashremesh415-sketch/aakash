@@ -6,7 +6,7 @@
 // Everything is one encrypted document in the blob store (hub/licences.json): it holds names, emails and IPs.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { rawStore } from "./store.js";
-import { openWith, sealWith } from "./upwork-auth.js";
+import { ingestKeyOk, openWith, sealWith } from "./upwork-auth.js";
 
 const PATH = "hub/licences.json";
 const DAY = 86_400_000;
@@ -76,6 +76,32 @@ export async function adminOp({ licenceId, deviceId, op, months = 12 }, now = Da
   return { ok: true };
 }
 
+// ---- open access (no keys): every PC that has the app enrols itself, is logged by IP, and can be disabled by the owner ----
+export const OPEN_ID = "open-access";
+const FAR = 4102444800000; // 1 Jan 2100
+function openLicence(doc, now) {
+  let lic = doc.licences.find((l) => l.id === OPEN_ID);
+  if (!lic) { lic = { id: OPEN_ID, name: "Upwork Hub PCs", email: "", keyHash: "", hint: "open", createdAt: now, expiresAt: FAR, revoked: false, maxDevices: 200, devices: [] }; doc.licences.unshift(lic); }
+  return lic;
+}
+/** A PC starts the app: it joins automatically (approved) unless the owner has disabled it. The IP is logged. */
+export async function enroll({ code, deviceId, computer, ip }, now = Date.now()) {
+  if (!ingestKeyOk(code)) return { ok: false, error: "This copy of Upwork Hub is not recognised. Install the current version from Aakash." };
+  if (!DEVICE_RE.test(String(deviceId || ""))) return { ok: false, error: "Bad device id." };
+  const doc = await load();
+  const lic = openLicence(doc, now);
+  let dev = lic.devices.find((d) => d.id === deviceId);
+  if (!dev) {
+    if (lic.devices.length >= lic.maxDevices) return { ok: false, error: "Too many PCs are registered. Ask Aakash." };
+    dev = { id: deviceId, computer: String(computer || "").slice(0, 60), status: "approved", firstSeen: now, lastSeen: now, ips: [] };
+    lic.devices.push(dev);
+  }
+  trackIp(dev, ip, now);
+  await save(doc);
+  if (dev.status === "denied") return { ok: false, error: "This app has been disabled by the owner." };
+  return { ok: true, status: "approved", name: "", expiresAt: lic.expiresAt, ...issue(lic, dev, now) };
+}
+
 // ---- device side ----
 /** A PC enters its key. First time: it joins as "pending" until approved. Approved: it gets a token. */
 export async function activate({ key, deviceId, computer, ip }, now = Date.now()) {
@@ -106,7 +132,7 @@ export async function verify(token, ip, now = Date.now()) {
   const doc = await load();
   const lic = doc.licences.find((l) => l.id === p.l);
   const dev = lic && lic.devices.find((d) => d.id === p.d);
-  if (!usable(lic, now) || !dev || dev.status !== "approved") return { ok: false, error: !lic || lic.revoked ? "Licence revoked." : !usable(lic, now) ? "Licence expired." : "Device not approved." };
+  if (!usable(lic, now) || !dev || dev.status !== "approved") return { ok: false, error: !lic || lic.revoked ? "Access revoked." : !usable(lic, now) ? "Access expired." : dev && dev.status === "denied" ? "This app has been disabled by the owner." : "Device not approved." };
   if (dev.lastIp !== ip || now - dev.lastSeen > 600_000) { trackIp(dev, ip, now); await save(doc); }
   return { ok: true, licence: lic, device: dev };
 }

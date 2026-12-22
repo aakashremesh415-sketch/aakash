@@ -1,5 +1,6 @@
 // /api/hub-license — licences for Upwork Hub.
-//   Hub (no session):  { action: "activate", key, deviceId, computer }   a PC enters its key; it waits as "pending" until approved
+//   Hub (no session):  { action: "enroll", code, deviceId, computer }       the app registers itself (no key); the owner can disable it
+//                      { action: "activate", key, deviceId, computer }   a PC enters its key; it waits as "pending" until approved
 //                      { action: "check", token }                         every few hours: a fresh token, or the reason it stopped
 //   Owner (needs the /upwork sign-in session, the same one as the dashboard):
 //                      { action: "admin-list" } · { action: "admin-create", name, email, months, maxDevices }
@@ -17,6 +18,11 @@ export async function POST(req) {
   if (error) return error;
   if (typeof body.action !== "string") return json(400, { ok: false, error: "Bad request." });
 
+  if (body.action === "enroll") {
+    if (limited("hub-enroll", ip, 30)) return json(429, { ok: false, error: "Too many attempts. Try again in a few minutes." });
+    const r = await L.enroll({ code: clean(body.code, 200), deviceId: clean(body.deviceId, 64), computer: clean(body.computer, 60), ip });
+    return json(r.ok ? 200 : 403, r);
+  }
   if (body.action === "activate") {
     if (limited("hub-activate", ip, 30)) return json(429, { ok: false, error: "Too many attempts. Try again in a few minutes." });
     const r = await L.activate({ key: clean(body.key, 40), deviceId: clean(body.deviceId, 64), computer: clean(body.computer, 60), ip });
